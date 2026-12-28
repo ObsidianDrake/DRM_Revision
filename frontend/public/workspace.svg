@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 142" fill="none">
+  <defs>
+    <linearGradient id="paper" x2="0" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#edf3ff"/></linearGradient>
+    <pattern id="dots" width="8" height="8" patternUnits="userSpaceOnUse"><circle cx="4" cy="4" r="1" fill="#c6d6f9"/></pattern>
+  </defs>
+  <rect x="14" y="25" width="164" height="94" fill="url(#dots)" rx="40"/>
+  <g transform="rotate(-12 85 70)"><rect x="47" y="19" width="80" height="100" rx="8" fill="#dbe7ff" stroke="#a7c0f9" stroke-width="1.5"/></g>
+  <rect x="64" y="14" width="82" height="108" rx="8" fill="url(#paper)" stroke="#7b9de7" stroke-width="1.7"/>
+  <path d="M78 31h29M78 40h47" stroke="#93b0ef" stroke-width="4" stroke-linecap="round"/>
+  <rect x="77" y="54" width="56" height="48" rx="3" fill="#fff" stroke="#a2bbf1"/>
+  <path d="M77 57q0-3 3-3h50q3 0 3 3v9H77Z" fill="#698fef"/>
+  <path d="M77 78h56m-56 12h56M97 66v36m18-36v36" stroke="#c2d3f7"/>
+  <circle cx="139" cy="107" r="20" fill="#2957d9" stroke="white" stroke-width="4"/>
+  <path d="M139 115V99m-7 7 7-7 7 7" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

@@ -1,0 +1,24 @@
+## DRM1: /example/revision-b.zip (MD5 : example-b)
+## DRM2: /example/revision-c.zip (MD5 : example-c)
++--------------------------------------------------------------+
+| [1-1] Removed rules of DRM_2                                 |
++--------------------------------------------------------------+
+RM[1] VIA.C.0.tm    Pad [INTERACT VIA] must form a continuous ring
+
++--------------------------------------------------------------+
+| [1-2] Rule changed in DRM_2                                  |
++--------------------------------------------------------------+
+[New]
+PAD.14.2    Each pad must have a matching enclosure
+
+[Modified]
+Old: M3.L.0.T    Minimum edge length    >=    0.04
+New: M3.L.0.T    Minimum edge length    >=    0.08
+
++--------------------------------------------------------------+
+| [2-2] Rule Changes Analysis                                  |
++--------------------------------------------------------------+
+Total 1118 rules are the same between DRM_1 and DRM_2
+Total 1 rules modified rule body/value from DRM_1 to DRM_2
+Total 1 rules are removed in DRM_1
+Total 1 rules are newly added in DRM_2

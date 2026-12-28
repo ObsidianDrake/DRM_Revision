@@ -1,0 +1,234 @@
+.rev-tag {
+  flex: none;
+  display: inline-flex;
+  padding: 2px 9px;
+  border-radius: 5px;
+  font:
+    600 12px/1.5 'Segoe UI',
+    sans-serif;
+  color: var(--tag-ink);
+  background: var(--tag-bg);
+}
+:is(.rev-tag, .description-diff).new {
+  --tag-ink: #126744;
+  --tag-bg: #e1f6eb;
+}
+:is(.rev-tag, .description-diff).modified {
+  --tag-ink: #885511;
+  --tag-bg: #fff1d5;
+}
+:is(.rev-tag, .description-diff).removed {
+  --tag-ink: #a9344a;
+  --tag-bg: #fce7eb;
+}
+dialog.description-diff[open] {
+  display: flex;
+  flex-direction: column;
+  width: min(1160px, 94vw);
+  max-width: 98vw;
+  max-height: 88dvh;
+  overflow: hidden;
+}
+dialog.description-diff[open]:is(.new, .removed):not(.expanded) {
+  width: min(820px, 94vw);
+}
+dialog.description-diff.expanded {
+  width: 98vw;
+  height: 96dvh;
+  max-height: 96dvh;
+}
+.description-diff header {
+  flex: none;
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 14px 18px;
+}
+.description-diff h2 {
+  font-family: ui-monospace, monospace;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.description-diff .diff-icon {
+  color: var(--tag-ink);
+  width: 20px;
+  height: 20px;
+}
+.description-diff .rev-tag + .resize {
+  margin-left: auto;
+}
+.diff-viewport.single > :is(.spin, [role='alert']) {
+  margin: 16px;
+}
+.diff-toolbar,
+.diff-layout {
+  display: flex;
+  align-items: center;
+  flex: none;
+}
+.diff-toolbar {
+  margin-left: auto;
+  gap: 16px;
+  font-size: 13px;
+  color: #485a72;
+}
+.diff-toolbar button {
+  gap: 6px;
+  border-radius: 5px;
+  white-space: nowrap;
+  padding: 5px 11px;
+}
+.diff-toolbar button:hover {
+  color: var(--blue);
+  background: #e3ebfb;
+}
+.diff-toolbar svg {
+  width: 15px;
+  height: 15px;
+}
+.diff-layout {
+  background: #edf1f7;
+  padding: 3px;
+  border-radius: 8px;
+  gap: 2px;
+}
+.diff-layout button[aria-pressed='true'] {
+  color: #1b4dcc;
+  background: white;
+  box-shadow: 0 1px 3px #14233f26;
+  font-weight: 600;
+}
+.diff-viewport {
+  min-height: 0;
+  overflow: auto;
+  display: grid;
+  align-content: start;
+  grid-template-columns: minmax(0, 1fr);
+  overscroll-behavior: contain;
+}
+.diff-viewport:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: -2px;
+}
+.diff-viewport.split {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.diff-side {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  --tint: #fff0ef;
+  --gutter: #ffdedb;
+  --highlight: #ffb8b3;
+  --ink: #ad292e;
+}
+.diff-side.new {
+  --tint: #e6ffed;
+  --gutter: #c9f3d5;
+  --highlight: #94e7ae;
+  --ink: #126039;
+}
+.split .diff-side.new {
+  border-left: 1px solid #cbd5e1;
+}
+.inline .diff-side.new {
+  border-top: 1px solid var(--border);
+}
+.diff-caption {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 18px;
+  background: var(--light);
+  border-bottom: 1px solid var(--border);
+  color: #57667d;
+  font-size: 12px;
+}
+.diff-caption strong {
+  color: var(--ink);
+  font-size: 13px;
+}
+.diff-line {
+  display: flex;
+  flex: 1;
+  background: var(--tint);
+  font:
+    14px/1.75 ui-monospace,
+    'DejaVu Sans Mono',
+    monospace;
+  color: #182538;
+}
+.diff-line code {
+  flex: 1;
+  min-width: 0;
+  padding: 16px;
+  font: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  tab-size: 4;
+}
+.diff-sign {
+  flex: none;
+  width: 38px;
+  text-align: center;
+  font-weight: bold;
+  padding-top: 16px;
+  background: var(--gutter);
+  color: var(--ink);
+  user-select: none;
+}
+.diff-line mark {
+  color: inherit;
+  background: var(--highlight);
+  border-radius: 3px;
+  padding-block: 2px;
+}
+.diff-line .ellipsis {
+  background: #ffffffc9;
+  color: var(--muted);
+  border-radius: 4px;
+}
+@media (max-width: 760px) {
+  .description-diff header {
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 10px;
+  }
+  .description-diff h2 {
+    flex: 1;
+    min-width: 0;
+    font-size: 15px;
+  }
+  .diff-toolbar {
+    width: 100%;
+    order: 1;
+    flex-wrap: wrap;
+    gap: 6px;
+    font-size: 12px;
+  }
+  .diff-layout {
+    margin-left: auto;
+  }
+  .diff-toolbar button {
+    padding: 6px;
+    gap: 4px;
+  }
+  .diff-caption {
+    padding: 7px 9px;
+  }
+  .diff-line {
+    font-size: 13px;
+  }
+  .diff-line code {
+    padding: 10px;
+  }
+  .diff-sign {
+    width: 22px;
+    padding-top: 10px;
+  }
+}

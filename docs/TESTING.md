@@ -1,0 +1,59 @@
+# DRM_Revision 測試與驗收
+
+從專案根目錄執行。請備妥 Chrome、Python 和 npm 建置環境。所有驗收以 [開發計畫](PLAN.md) 及 [交接需求](HANDOFF_REVIEW.md) 為準。
+
+```sh
+make lint
+make test
+```
+
+`make test` 執行 pytest、前端建置與 Playwright。預設測試在暫存目錄使用 SQLite 替身，不讀取本機的工作區資料。Chrome 測試啟動獨立 FastAPI，使用 `http://127.0.0.1:18927/qa/drm/`，結束後會關閉。預設略過 MariaDB 競寫、百人模擬及外部 Traefik-API 專案的整合測試。
+
+## 實際 MariaDB 與 Traefik-API
+
+以下指令取用指定設定檔的 MariaDB 連線。請選用測試伺服器，帳號需能建立及刪除測試庫。每個整合案例使用自己的 `drm_scratch_*` 隨機庫，測試結束只移除該案建立的庫。Traefik-API 使用指定專案的 `venv/bin/python`、本機動態埠與暫存路由目錄，不會送出正式的路由註冊。
+
+```sh
+env REVISION_DB_TEST_CONFIG=config.yml DRM_TEST_ROUTE_API=../Traefik-API make test-backend
+```
+
+要檢查打包執行檔的啟動行為，請先建置後執行以下指令。
+
+```sh
+make executable
+env REVISION_DB_TEST_CONFIG=config.yml DRM_TEST_BINARY=backend/dist/DRM_Revision .venv/bin/python -m pytest -q backend/tests/integration/test_startup.py
+```
+
+## 即時儲存與並行寫入
+
+在可建立測試庫的本機 MariaDB 執行以下兩項驗證。瀏覽器測試會使用範例工具和合成資料，僅取用設定檔的資料庫連線資訊。設定檔路徑可從專案根目錄指定。
+
+```sh
+env REVISION_DB_TEST_CONFIG=config.yml DRM_TEST_CONCURRENCY=1 .venv/bin/python -m pytest -s -q backend/tests/integration/test_autosave.py
+env REVISION_DB_TEST_CONFIG=config.yml make test-frontend
+```
+
+- 第一行驗證兩次改版、同筆 Note 的首次競寫與後續更新，並啟動 100 個合成編輯者。每輪 80 人各改獨立欄位，另 20 人持相同版號競寫同一欄。三輪共 300 次 PATCH，預期 243 次成功及 57 次 HTTP 409，逐一比對衝突內容、最終值與稽核紀錄。任何其他結果都會使測試失敗。
+- 第二行使用獨立測試服務，整批 Playwright 測試共用一個隨機暫存庫。正常結束時以 SIGINT 停止服務並清理該庫。請避免強制終止測試程序。未指定 `REVISION_DB_TEST_CONFIG` 時沿用 SQLite 替身。
+- 並行測試的 p95 是本機 FastAPI TestClient 呼叫耗時的第 95 百分位，包含後端排隊及資料庫寫入。公司內仍需測量實際網路及代理延遲、連線池等待、鎖定、批次操作及持續負載。瀏覽器組字使用 Chrome DevTools Protocol，實際中日文輸入法另在公司 Windows Chrome 驗收。
+
+## 驗收範圍
+
+| 測試位置 | 核對內容 |
+| --- | --- |
+| [單元測試](../backend/tests/unit/) | 設定檔、埠號、CLI 目標、遷移隔離、文字報告格式與行號 |
+| [啟動測試](../backend/tests/integration/test_startup.py) | 自動及固定埠、子路徑、路由衝突、工作區 API、註冊失敗釋放埠號 |
+| [API 測試](../backend/tests/integration/test_api.py) | 單次提交、兩次改版、重送、空版、節錄、跨專案隔離、14,677 筆分頁、版本衝突與交易回滾 |
+| [大檔匯入](../backend/tests/integration/test_large_import.py)、[腳本](../backend/tests/integration/test_startup.py) | 預設無大小限制、分塊回讀與完整性、移除預覽端點、舊檔升級、管理員選設上限、命令列單次上傳 |
+| [JSON v1 解析](../backend/tests/unit/test_json_report.py)、[匯入交易](../backend/tests/integration/test_json_report.py)、[Chrome](../frontend/tests/report-json.spec.ts) | 路徑原樣保存、報表無須存在、三類異動、SAME 排除、空版、錯誤定位、原檔下載、重新整理及原文對照 |
+| [EDA 工具](../backend/tests/integration/test_tool_config.py)、[首次設定](../frontend/tests/onboarding.spec.ts) | 空白工作區、工具名稱與 ID、啟用與停用、三個工具欄位、受影響 Node 的版本與歷史快照 |
+| [Node 設定 API](../backend/tests/integration/test_node_settings.py) 與[瀏覽器操作](../frontend/tests/node-settings.spec.ts) | 新增、排序、切換工具及 2nd owner、多列儲存、衝突時保留草稿與整批回滾、稽核及手機版 |
+| [遷移測試](../backend/tests/integration/test_migration.py) | 拒絕異質資料庫、鍵與限制、Legacy 快照、孤兒資料隔離、姓名、時間、附件、失敗續跑和對帳 |
+| [交接第 8 項離線檢查](../backend/tests/unit/test_legacy_check.py)和[唯讀對帳](../backend/tests/integration/test_legacy_verify.py) | 無 MariaDB 連線時的 SQLite 檢查、結構及觸發器差異、未合併日誌、例外統計、報告權限、禁止寫入和續跑、父層與原文對應、附件所屬版本 |
+| [Step 5 工作 API](../backend/tests/integration/test_work.py) | 依 Rule ID 篩選修改紀錄、同名與跨版隔離、2nd Owner 狀態、工具篩選、唯讀及稽核回滾 |
+| [Step 5 網頁編輯](../frontend/tests/work.spec.ts) | 分工具判定、QA 與 Review、註記清空、雙分頁衝突選擇、失敗重試、窄螢幕、慢速請求與切版保護 |
+| [Step 6 並行寫入](../backend/tests/integration/test_autosave.py) | 前後版資料隔離、工具與 Owner 數、同欄競寫、不同 Rule 首次新增註記及稽核完整性 |
+| [Step 6 即時儲存](../frontend/tests/autosave.spec.ts)及[佇列單元測試](../frontend/tests/field-queue.spec.ts) | 連續輸入及清空、伺服器版號、組字確認及取消、斷線後續寫、回應遺失、連續衝突、重新整理提示、註記關閉保護及 3,000 條 Rule 的翻頁編輯 |
+| [瀏覽器測試](../frontend/tests/) | 上傳進度與防重送、版本切換、Node、搜尋、註記、長文比較、灰色背景關閉與拖曳反白、Unicode、手機及側欄操作 |
+
+最新結果與環境限制見[驗證紀錄](REVISION_WORKSPACE.md#驗證紀錄)。實機驗收仍須在公司指定版本執行，確認 MariaDB 修補狀態及真實業務輸入。

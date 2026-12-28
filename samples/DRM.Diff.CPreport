@@ -1,0 +1,47 @@
+## DRM1: /example/revision-a.zip (MD5 : example-a)
+## DRM2: /example/revision-b.zip (MD5 : example-b)
++--------------------------------------------------------------+
+| [1-1] Removed rules of DRM_2                                 |
++--------------------------------------------------------------+
+RM[1] M1.D.1.T    Minimum metal density    >=    20%
+
+RM[4] VIA.R.5.tDeleted    Isolated landing pad is not allowed
+
++--------------------------------------------------------------+
+| [1-2] Rule changed in DRM_2                                  |
++--------------------------------------------------------------+
+[New]
+M2.R.19.t    Floating metal is not allowed
+
+[New]
+VIA.C.0.tm    Pad [INTERACT VIA] must form a continuous ring
+
+[Modified]
+Old: M3.L.0.T    Minimum edge length    >=    5.9
+New: M3.L.0.T    Minimum edge length    >=    0.04
+--------------------------------------------------------------
+[Auto Compared]
+Old: M3.L.0.T    Minimum edge length >= `5.9`
+New: M3.L.0.T    Minimum edge length >= `0.04`
+
+[Modified]
+Old: PAD.14.1    Outer pad must abut edge from outside
+New: PAD.14.1    Inner pad [INTERACT VIA] must be inside edge
+--------------------------------------------------------------
+[Auto Compared]
+Old: PAD.14.1    `Outer pad` must `abut` edge `from outside`
+New: PAD.14.1    `Inner pad [ INTERACT VIA ]` must `be inside` edge
+
++--------------------------------------------------------------+
+| [2-1] Rule Count Sanity Check                                |
++--------------------------------------------------------------+
+DRM_1 text total 1200 lines => [Rule rule is 1100, Comment line is 100]
+DRM_2 text total 1220 lines => [Rule rule is 1120, Comment line is 100]
+
++--------------------------------------------------------------+
+| [2-2] Rule Changes Analysis                                  |
++--------------------------------------------------------------+
+Total 1020 rules are the same between DRM_1 and DRM_2
+Total 50 rules modified rule body/value from DRM_1 to DRM_2
+Total 30 rules are removed in DRM_1
+Total 50 rules are newly added in DRM_2

@@ -1,0 +1,37 @@
+{
+  "schema_version": 1,
+  "report": "DR_001_0426_vs_DR_001_0503.CPreport_2",
+  "reports": {
+    "der": "DR_001_0426_vs_DR_001_0503_DER.CPreport_2",
+    "mtsk": "DR_001_0426_vs_DR_001_0503_MTSK.CPreport_2",
+    "implicit_rule": "DR_001_0426_vs_DR_001_0503_IMPLICIT_RULE.CPreport_2",
+    "implicit_der": "DR_001_0426_vs_DR_001_0503_IMPLICIT_DER.CPreport_2"
+  },
+  "rules": [
+    {
+      "name": "M1.S.1",
+      "rule_type": "Modified",
+      "description": {"old": "M1 minimum space 0.1", "new": "M1 minimum space 0.2"}
+    },
+    {
+      "name": "M2.S.1",
+      "rule_type": "New",
+      "description": {"old": null, "new": "M2 minimum space 0.2"}
+    },
+    {
+      "name": "M3.W.1",
+      "rule_type": "Remove",
+      "description": {"old": "M3 minimum width 0.1", "new": null}
+    },
+    {
+      "name": "[MTSK]M4.S.1",
+      "rule_type": "Modified",
+      "description": {"old": "M4 minimum space 0.15", "new": "M4 minimum space 0.18"}
+    },
+    {
+      "name": "M5.W.1",
+      "rule_type": "SAME",
+      "description": {"old": "M5 minimum width 0.1", "new": "M5 minimum width 0.1"}
+    }
+  ]
+}

@@ -1,0 +1,252 @@
+{
+  "source": "synthetic",
+  "first": {
+    "counts": {
+      "node": {
+        "source": 4,
+        "excluded": 0,
+        "mapped": 4,
+        "isolated": 0
+      },
+      "project": {
+        "source": 4,
+        "excluded": 0,
+        "mapped": 4,
+        "isolated": 0
+      },
+      "revision": {
+        "source": 7,
+        "excluded": 0,
+        "mapped": 7,
+        "isolated": 0
+      },
+      "rule": {
+        "source": 14686,
+        "excluded": 0,
+        "mapped": 14685,
+        "isolated": 1
+      }
+    },
+    "target_counts": {
+      "migration_runs": 1,
+      "nodes": 4,
+      "principals": 0,
+      "rule_categories": 0,
+      "teams": 0,
+      "tools": 2,
+      "workflow_policies": 2,
+      "node_aliases": 1,
+      "node_tools": 6,
+      "principal_aliases": 0,
+      "projects": 4,
+      "team_members": 0,
+      "team_scopes": 0,
+      "revisions": 7,
+      "project_heads": 1,
+      "revision_files": 0,
+      "revision_tools": 7,
+      "rule_changes": 14685,
+      "annotations": 2,
+      "audit_events": 17,
+      "change_categories": 0,
+      "change_sides": 14685,
+      "legacy_rows": 14701,
+      "tool_work": 14685,
+      "owner_work": 14690
+    },
+    "distributions": {
+      "revision_status": {
+        "mapped": {
+          "Done": 3,
+          "Activate": 4
+        }
+      },
+      "rule_type": {
+        "mapped": {
+          "New": 14682,
+          "Modified": 2,
+          "Remove": 1
+        },
+        "isolated": {
+          "New": 1
+        }
+      },
+      "done": {
+        "mapped": {
+          "1": 3,
+          "2": 1,
+          "3": 1,
+          "4": 1,
+          "0": 14679
+        },
+        "isolated": {
+          "0": 1
+        }
+      },
+      "sc_done": {
+        "mapped": {
+          "2": 1,
+          "0": 14681,
+          "3": 1,
+          "4": 1,
+          "1": 1
+        },
+        "isolated": {
+          "0": 1
+        }
+      },
+      "qa": {
+        "mapped": {
+          "1": 1,
+          "0": 14684
+        },
+        "isolated": {
+          "0": 1
+        }
+      },
+      "sc_qa": {
+        "mapped": {
+          "0": 14684,
+          "1": 1
+        },
+        "isolated": {
+          "0": 1
+        }
+      },
+      "review": {
+        "mapped": {
+          "1": 1,
+          "0": 14684
+        },
+        "isolated": {
+          "0": 1
+        }
+      }
+    },
+    "names": {
+      "owner": 1,
+      "sc_owner": 1,
+      "editor": 2,
+      "qa_editor": 1,
+      "reviewer": 2,
+      "sc_qa_editor": 1
+    },
+    "revisions": [
+      {
+        "source_id": 1,
+        "mapped": 1,
+        "isolated": 0,
+        "actual": 1,
+        "stored": 1,
+        "done": 1,
+        "stored_done": 1,
+        "second": 1
+      },
+      {
+        "source_id": 2,
+        "mapped": 5,
+        "isolated": 0,
+        "actual": 5,
+        "stored": 5,
+        "done": 4,
+        "stored_done": 4,
+        "second": 4
+      },
+      {
+        "source_id": 3,
+        "mapped": 0,
+        "isolated": 0,
+        "actual": 0,
+        "stored": 0,
+        "done": 0,
+        "stored_done": 0,
+        "second": 0
+      },
+      {
+        "source_id": 4,
+        "mapped": 0,
+        "isolated": 0,
+        "actual": 0,
+        "stored": 0,
+        "done": 0,
+        "stored_done": 0,
+        "second": 0
+      },
+      {
+        "source_id": 5,
+        "mapped": 1,
+        "isolated": 0,
+        "actual": 1,
+        "stored": 1,
+        "done": 0,
+        "stored_done": 0,
+        "second": 0
+      },
+      {
+        "source_id": 6,
+        "mapped": 1,
+        "isolated": 0,
+        "actual": 1,
+        "stored": 2,
+        "done": 1,
+        "stored_done": 1,
+        "second": 0
+      },
+      {
+        "source_id": 7,
+        "mapped": 14677,
+        "isolated": 0,
+        "actual": 14677,
+        "stored": 14677,
+        "done": 0,
+        "stored_done": 0,
+        "second": 0
+      }
+    ],
+    "issues": {
+      "total_mismatch": 1,
+      "unresolved_editor": 1,
+      "unresolved_owner": 1,
+      "unresolved_qa_editor": 1,
+      "unresolved_reviewer": 1,
+      "unresolved_sc_editor": 1,
+      "unresolved_sc_owner": 1,
+      "sc_qa_non_coding": 1,
+      "unresolved_sc_qa_editor": 1,
+      "unsigned_reviewer": 1,
+      "unsplit_modified": 1,
+      "auto_editor": 1,
+      "missing_revision": 1
+    },
+    "isolated": [
+      {
+        "table": "rule",
+        "id": 9,
+        "issues": [
+          "missing_revision"
+        ]
+      }
+    ],
+    "attachments_verified": 0,
+    "duplicate_name_groups": 1,
+    "run_id": 1,
+    "started_utc": "2026-12-21T17:58:01.535780",
+    "finished_utc": "2026-12-21T17:58:05.571417",
+    "snapshot_digest": "001bf65dc4656a054c11700874ca71e43d91d811511005394ecd331cea9810d4",
+    "plan_digest": "bad19416eac84f244318b8de70fa8b17738743788c47e69a11103a93550ec632",
+    "verify_only": false,
+    "skipped": 0,
+    "added": 14701,
+    "mapping_version": 1,
+    "source_zone": "Asia/Taipei"
+  },
+  "replay": {
+    "started_utc": "2026-12-21T17:58:06.282967",
+    "finished_utc": "2026-12-21T17:58:07.562594",
+    "verify_only": true,
+    "skipped": 14701,
+    "added": 0,
+    "snapshot_digest": "001bf65dc4656a054c11700874ca71e43d91d811511005394ecd331cea9810d4",
+    "plan_digest": "bad19416eac84f244318b8de70fa8b17738743788c47e69a11103a93550ec632"
+  }
+}
