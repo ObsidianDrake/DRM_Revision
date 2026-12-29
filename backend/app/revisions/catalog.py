@@ -152,8 +152,8 @@ def get_revision(db, revision_id, write=False):
     rev = db.scalar(query)
     if rev is None:
         raise Problem(404, "revision_not_found", "找不到 Revision")
-    if write and (rev.archived_at or rev.source_kind == "legacy"):
-        raise Problem(409, "read_only", "封存及 Legacy 版本只供查閱")
+    if write and rev.archived_at is not None:
+        raise Problem(409, "read_only", "已封存的版本只供查閱")
     return rev
 
 

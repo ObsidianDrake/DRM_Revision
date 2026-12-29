@@ -1,10 +1,10 @@
 # DRM_Revision 交接需求與實作對照
 
-2026-12-28 更新。需求依據為同層目錄 DRMrevision_handoff 的 `29024ed` 及後續專案決議。OK、SG、R、OQ 和量測代號分別見交接包的 `docs/02_decisions.md`、`docs/03_requirements.md`、`docs/09_pending_decisions.md` 及 `legacy/findings.md`。
+2026-12-29 更新。需求依據為同層目錄 DRMrevision_handoff 的 `29024ed` 及後續專案決議。OK、SG、R、OQ 和量測代號分別見交接包的 `docs/02_decisions.md`、`docs/03_requirements.md`、`docs/09_pending_decisions.md` 及 `legacy/findings.md`。
 
 ## 交接步驟核對
 
-**專案 Step 1–6 已完成本機開發驗證，後續 P4 優先接上身分與授權。** [本專案計畫](PLAN.md#執行紀錄與接續工作)把網頁編輯和自動儲存分為 Step 5、6。交接包 `docs/06_next_steps.md` 的第 4 階段則涵蓋第 11–13 項，還包括登入與權限。以下採用交接包的 18 個項次，對照截至 2026-12-28 可核對的交付物。公司內部作業若缺少驗收紀錄，列為待查證。
+**專案 Step 1–6 已完成本機開發驗證，後續 P4 優先接上身分與授權。** [本專案計畫](PLAN.md#執行紀錄與接續工作)把網頁編輯和自動儲存分為 Step 5、6。交接包 `docs/06_next_steps.md` 的第 4 階段則涵蓋第 11–13 項，還包括登入與權限。以下採用交接包的 18 個項次，對照截至 2026-12-29 可核對的交付物。公司內部作業若缺少驗收紀錄，列為待查證。
 
 | 交接項次 | 進度 | 已有成果與缺口 |
 | --- | --- | --- |
@@ -29,7 +29,7 @@
 
 另有兩項已確認需求要在 P4 追蹤。主管需要能由進度數字回查明細，開發者需要使用數據。現有 Type 筆數只統計異動種類，完成率與待 Review 數量的算法仍待確認。跨版本 Rule 歷史及跨 Node 比較保留為討論項目。〔OK-42、OK-50–52、OK-67、R34、R52、R63〕
 
-**遷移後能否接手未結工作**也會影響切換。現行[版本檢查](../backend/app/revisions/catalog.py)會拒絕寫入 Legacy 及封存版。若要在新系統繼續處理舊版未結工作，需由負責人與開發者先確認承接範圍和開放方式，再驗收權限、稽核及對帳。〔R40、OQ-D9〕
+**遷移後可接續工作。** [版本檢查](../backend/app/revisions/catalog.py)只限制已封存的 Revision。Legacy 來源及舊版的 Activate、Done 均不影響工作表編輯。封存條件待與使用者討論，保留 `archived_at` 欄位，遷移時不自動封存。〔2026-12-29 專案決議〕
 
 ## 目前實作
 

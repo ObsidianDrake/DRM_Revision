@@ -67,7 +67,7 @@ function Description({ rid, row, close }: { rid: string; row: Change; close: () 
 
 function Rows({ summary, guard }: { summary: Summary; guard: Guard }) {
   const rid = summary.id
-  const readOnly = summary.source === 'legacy' || summary.archived
+  const readOnly = summary.archived
   const [tool, setTool] = useState('')
   const [status, setStatus] = useState('')
   const tools = summary.tools.filter((t) => !tool || t.id === tool)

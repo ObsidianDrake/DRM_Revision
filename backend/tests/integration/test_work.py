@@ -2,9 +2,16 @@ import json
 from datetime import datetime
 
 import pytest
+from app.api.application import create_app
+from app.core.config import load
 from app.database import models as m
-from sqlalchemy import event, update
+from app.legacy.migrate import run_migration
+from app.legacy.sample import create_sample
+from app.revisions.catalog import prepare_workspace
+from fastapi.testclient import TestClient
+from sqlalchemy import event, select, update
 
+from ..resources import ROOT
 from .uploads import RAW, params, upload
 
 
@@ -65,14 +72,77 @@ def test_owner_positions_and_filtered_work(api):
     )
 
 
-@pytest.mark.parametrize("archived", [True, False])
-def test_readonly_work_and_annotations(api, engine, archived):
+@pytest.fixture
+def migrated_workspace(engine, tmp_path):
+    config = load(ROOT / "config.example.yml")
+    path = tmp_path / "legacy.sqlite"
+    create_sample(path)
+    report = run_migration(engine, path, config=config)
+    prepare_workspace(engine, config.eda_tools)
+    revisions = {r["source_id"]: r["target_id"] for r in report["revisions"]}
+    with TestClient(create_app(config, engine), base_url="http://testserver/api/v1/") as api:
+        yield api, revisions
+
+
+@pytest.mark.parametrize("source_id", [1, 2], ids=["Done", "Activate"])
+def test_edit_migrated_work_and_annotations(engine, migrated_workspace, source_id):
+    api, revisions = migrated_workspace
+    base = f"revisions/{revisions[source_id]}"
+    summary = api.get(base).json()
+    assert summary["source"] == "legacy" and not summary["archived"]
+    row = api.get(base + "/changes").json()["items"][0]
+    work = row["work"][0]
+    owner = work["owners"][0]
+    url = base + "/work/" + work["id"]
+    change = base + "/changes/" + row["id"]
+    edit = dict(field="owner", position=1, value="New owner", version=owner["assignment_version"])
+    assert api.patch(url, json=edit).is_success
+    stale = api.patch(url, json={**edit, "value": "Stale"})
+    assert stale.status_code == 409 and stale.json()["error"]["code"] == "version_conflict"
+    notes = api.get(change).json()["annotations"]
+    version = next((n["version"] for n in notes if n["kind"] == "note"), 0)
+    assert api.patch(change + "/note", json=dict(body="Updated", version=version)).is_success
+
+    saved = api.get(change).json()
+    assert saved["work"][0]["owners"][0]["name"] == "New owner"
+    assert saved["annotations"][0]["body"] == "Updated"
+    history = api.get(base + "/history?change_id=" + row["id"]).json()
+    assert [h["field"] for h in history] == ["note", "owner_label"]
+    assert history[1]["old"] == owner["name"] and history[1]["new"] == "New owner"
+    assert api.get(base).json()["source"] == "legacy"
+    with engine.connect() as conn:
+        raw = conn.scalar(
+            select(m.LegacyRow.raw_record).where(m.LegacyRow.change_id == int(row["id"]))
+        )
+        assert json.loads(raw)["owner"] == owner["name"]
+
+
+def test_confirm_existing_migrated_second_owner(migrated_workspace):
+    api, revisions = migrated_workspace
+    base = f"revisions/{revisions[1]}"
+    row = api.get(base + "/changes").json()["items"][0]
+    work = row["work"][0]
+    assert work["second_state"] == "unknown" and len(work["owners"]) == 2
+    url = base + "/work/" + work["id"]
+    edit = dict(field="second", version=work["structure_version"])
+    blocked = api.patch(url, json=dict(edit, value="none"))
+    assert blocked.status_code == 409 and blocked.json()["error"]["code"] == "second_in_use"
+    assert api.patch(url, json=dict(edit, value="required")).is_success
+    saved = api.get(base + "/changes/" + row["id"]).json()["work"][0]
+    assert saved["second_state"] == "required" and saved["owners"] == work["owners"]
+
+
+@pytest.mark.parametrize("source", ["api", "legacy"])
+def test_archived_work_and_annotations_are_readonly(api, engine, source):
     rid = upload(api)["revision_id"]
     base = "revisions/" + rid
     row = api.get(base + "/changes").json()["items"][0]
     with engine.begin() as conn:
-        values = dict(archived_at=datetime.utcnow()) if archived else dict(source_kind="legacy")
-        conn.execute(update(m.Revision).where(m.Revision.id == int(rid)).values(**values))
+        conn.execute(
+            update(m.Revision)
+            .where(m.Revision.id == int(rid))
+            .values(archived_at=datetime.utcnow(), source_kind=source)
+        )
     for path, data in (
         ("/work/" + row["work"][0]["id"], dict(field="review", value=True, version=1)),
         ("/changes/" + row["id"] + "/note", dict(body="test", version=0)),

@@ -1,6 +1,6 @@
 # DRM_Revision 改版工作區
 
-2026-12-28 · [計畫](PLAN.md) · [交接需求對照](HANDOFF_REVIEW.md) · [資料字典](DATABASE_SCHEMA.md) · [Legacy 對帳設計](MIGRATION.md)
+2026-12-29 · [計畫](PLAN.md) · [交接需求對照](HANDOFF_REVIEW.md) · [資料字典](DATABASE_SCHEMA.md) · [Legacy 對帳設計](MIGRATION.md)
 
 Step 2 建立新版資料庫及遷移演練。Step 3 建立 Revision、工作與稽核服務。Step 4 提供網頁和腳本共用的匯入流程。Step 5 在網頁接上分工具工作表、註記及單條 Rule 的修改紀錄。Step 6 提供逐欄即時儲存、組字處理與競寫保護。**尚無登入與權限控管，只供受控開發測試。請使用合成或去識別化文件。** 原檔會完整保存，檔內路徑也會保留。反向代理若記錄查詢字串，會記下檔名、Project 名稱或搜尋字。
 
@@ -102,7 +102,7 @@ make run CONFIG=config.yml
 - **寫入順序**　連打 `A`、`AB`、`ABC` 會依序寫入三次，分別留下稽核。每次取用上一次回應的版號，回應不會把輸入框改回舊值。Status、QA、Review 也各有佇列，彼此可並行。建立 2nd 時暫停該選項，其他欄位的工作完成後才重讀位置。
 - **斷線或寫入失敗**　請保留分頁，恢復後按「重試」以原版號從失敗處繼續。若先前請求已提交但回應遺失，重試會進入衝突處理。按「捨棄變更」會放棄尚未確認的本機草稿，無法撤銷伺服器已完成的交易。
 - **編輯衝突**　只暫停該欄，可繼續修改草稿。「採用資料庫版本」載入伺服器回報的值及版號。「重新送出我的值」只送出眼前比對的最新草稿，捨棄先前排隊的中間值。若又有人先寫入，系統再次顯示雙方內容，等待選擇。
-- **離開前**　等到所有欄位都收到成功回應或明確解決未完成變更，才會顯示「已儲存」。草稿只放在分頁記憶體。強制關閉、瀏覽器異常或略過離頁提示可能遺失草稿。其他分頁不會主動同步，重新整理可讀取新值。Legacy 和封存版本只供查閱。
+- **離開前**　等到所有欄位都收到成功回應或明確解決未完成變更，才會顯示「已儲存」。草稿只放在分頁記憶體。強制關閉、瀏覽器異常或略過離頁提示可能遺失草稿。其他分頁不會主動同步，重新整理可讀取新值。已封存的版本只供查閱。
 
 ### 腳本
 
@@ -159,8 +159,8 @@ target 範例如下。Node、node_version 與工具 ID 請依實際查詢結果�
 ```
 
 - `owner`、`status`、`qa` 指定 position 1 或 2，分別核對 assignment_version、status_version、qa_version。狀態 0～4 分別是未處理、Coding、Wording、Reject、Reject-Completed。
-- `second` 使用 structure_version。允許 2nd 時可將 unknown 設為 none 或 required，後者建立第二個位置，暫不提供移除既有工作。`review` 使用 review_version，每項異動每個工具一份。QA、Review 傳布林值。
-- 版本不同回 409 與目前值。更新與稽核在同一交易。Legacy 和封存版唯讀。尚無已驗證的執行人，actor 留空。工作欄位與註記由網頁送出時帶 `X-DRM-Client: web`，僅用於標示稽核來源，未帶時記為 api。正式 QA、Review 限制和完成率待確認。
+- `second` 使用 structure_version。允許 2nd 時可將 unknown 設為 none 或 required。若已從舊系統遷入第二位 Owner 的工作，選 required 會沿用原有位置與紀錄，選 none 會回 409 `second_in_use`。`review` 使用 review_version，每項異動每個工具一份。QA、Review 傳布林值。
+- 版本不同回 409 與目前值。更新與稽核在同一交易。未封存的 Legacy 版本適用相同的編輯規則。已封存版本的寫入請求回 409 `read_only`。尚無已驗證的執行人，actor 留空。工作欄位與註記由網頁送出時帶 `X-DRM-Client: web`，僅用於標示稽核來源，未帶時記為 api。正式 QA、Review 限制和完成率待確認。
 
 | 目錄 | 分工 |
 | --- | --- |
@@ -195,7 +195,7 @@ make legacy-verify TARGET_DB=drm_rehearsal SOURCE=storage/legacy-example.sqlite
 - 只處理離線 SQLite 複本，核對四表、欄名、型別、主鍵、完整性與來源摘要，拒絕未合併的日誌。`legacy-check` 會列出與交接版的觸發器及其他結構差異，合成資料預期會顯示 `review`。試跑涵蓋全部來源列。正式選取範圍仍待確認。應用資料庫使用 MariaDB。
 - 以來源 ID 對照，每筆都在 legacy_rows 保存原值、目標鍵或隔離原因。歷史工作只移到 `legacy_tool_code` 指定的工具，保留勾選和 2nd 證據。人名僅在預先核准的 legacy 別名唯一命中時建立關聯。歧義、AUTO 以及只填 Reviewer 未勾選等情形保留證據。檔名重複、附件缺漏或無法唯一對應時列警告。
 - 系統逐版提交。可捕獲的錯誤使整版回滾，留下可核對的失敗紀錄後可用相同參數續跑。已通過的輸入重跑只做核對。來源、計畫、已提交的目標內容不同，或程序硬中斷未留下有效檢查點時停止，保留現場並換新候選庫。
-- 離線檢查預設寫入相對路徑 `storage/migration-reports/`，匯入與唯讀對帳則寫入設定的 `storage_dir/migration-reports/`。JSON 檔案權限 600，包含逐表總數、狀態與勾選分布、逐版差額、隔離 ID、姓名種類數、附件核對數和重跑結果。詳見[交接第 8 項](MIGRATION.md#交接第-8-項)。核對完成可用 `make run TARGET_DB=drm_rehearsal` 查閱。多版、空版或不完整的單版可從版本清單手動選擇。勿在後續重跑前變更候選庫內容。
+- 離線檢查預設寫入相對路徑 `storage/migration-reports/`，匯入與唯讀對帳則寫入設定的 `storage_dir/migration-reports/`。JSON 檔案權限 600，包含逐表總數、狀態與勾選分布、逐版差額、隔離 ID、姓名種類數、附件核對數和重跑結果。詳見[交接第 8 項](MIGRATION.md#交接第-8-項)。核對完成可用 `make run TARGET_DB=drm_rehearsal` 查閱與編輯。多版、空版或不完整的單版可從版本清單手動選擇。若還要重跑對帳，請保留未修改的候選庫，另用複本測試編輯。
 
 ## 建置與部署
 
@@ -216,6 +216,10 @@ backend/dist/DRM_Revision serve --config /path/config.yml
 
 ## 驗證紀錄
 
+2026-12-29 使用合成 SQLite 複本遷移至 MariaDB 11.8.9。用 Chromium 開啟舊版狀態為 Done 和 Activate 的工作表，修改 1st／2nd Owner、Status、QA、Review、Comment 與 Note，再重新整理並核對修改紀錄。SQLite 複本與 `legacy_rows.raw_record` 未變更。另以已封存的 Legacy 版本確認工作欄位與註記維持唯讀。
+
+本機使用 Python 3.12.16，104 項後端測試通過，略過須另備 Traefik-API 專案的整合測試。36 項 Playwright 測試均通過。公司指定版本仍待實機驗收。
+
 2026-12-28 Step 6 已完成[即時儲存與並行寫入驗證](TESTING.md#即時儲存與並行寫入)。
 
 - 本機 Python 3.9.25、MariaDB 13.1.2 隨機暫存庫和隔離的 Traefik-API 共通過 91 項後端測試。兩次改版的原檔、判定、註記及稽核彼此隔離。第二版有 3 筆異動、6 份工具工作、8 個 Owner 位置與 6 份 Review。
@@ -227,7 +231,7 @@ backend/dist/DRM_Revision serve --config /path/config.yml
 
 2026-12-28 Step 5 使用合成案例完成以下驗證。
 
-- 本機 MariaDB 13.1.2 暫存庫與隔離的 Traefik-API 測試服務分兩批執行後端測試，26 項與 62 項全數通過，合計 88 項。含同欄競寫、稽核失敗回滾、同名 Rule 的紀錄隔離、跨版查詢拒絕與 Legacy 唯讀保護。
+- 本機 MariaDB 13.1.2 暫存庫與隔離的 Traefik-API 測試服務分兩批執行後端測試，26 項與 62 項全數通過，合計 88 項。含同欄競寫、稽核失敗回滾、同名 Rule 的紀錄隔離、跨版查詢拒絕與當時的 Legacy 唯讀保護（2026-12-29 已改為僅封存版唯讀）。
 - Playwright 在隔離的 SQLite 測試替身執行 25 項 Chrome 測試，全數通過。驗證兩位 Owner 判定不同、跨工具隔離、狀態篩選、註記清空、雙分頁衝突、失敗重試、延遲提交時保護切版與重新整理後讀回。
 - `make lint` 和 `make executable` 通過。以本機 Python 3.9.25 打包後，另用單檔執行檔重跑 7 項啟動測試，包含動態埠、子路徑、路由衝突和隔離的 Traefik-API，全部通過。
 - 以上測試未使用正式公司資料。RHEL 8.10、Python 3.9.10、MariaDB 10.2.34、公司 Windows Chrome 與百人負載尚待實機驗收。

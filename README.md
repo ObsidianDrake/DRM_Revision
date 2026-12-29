@@ -56,13 +56,13 @@ make run
 
 升級 Step 6 時，在專案根目錄重新執行 `make run` 建置前端並啟動新版後端。若原服務仍在執行，先停止舊程序。沿用已升級至 `rev_0002` 的工作區，無須重建資料庫或重新匯入。
 
-1. 開啟 Project，選擇用 CPreport 或 JSON 匯入的 Revision。點 Rule Name 可檢視原文及 Inline／Split 差異。
+1. 開啟 Project，選擇未封存的 Revision，包含從舊 SQLite 遷移的 Legacy 版本。點 Rule Name 可檢視原文及 Inline／Split 差異。
 2. 在對應的 EDA 工具欄輸入 Owner。每次有效變更立即排入儲存，使用輸入法時等組字完成才送出。選擇 Status、勾選 QA 或 Review 時立即送出。每位 Owner 有獨立的判定與 QA，每種工具只有一份 Review。
 3. 支援 2nd Owner 的工具會顯示「待確認」。逐條選擇「不需要」或「需要 2nd Owner」。**一旦建立 2nd 工作，目前會保留這個位置。** 可以清空姓名或改指派其他人。
 4. 點該列的對話框圖示，輸入各工具共用的 Comment 和 Note。輸入、貼上及清空均自動儲存，關閉視窗會等兩欄寫入完成。藍色圖示表示已有註記。時鐘圖示可查閱該條 Rule 的新舊值和時間。
 5. 工作表底部顯示「已儲存」後可切換版本、篩選或離頁。若斷線，請保留分頁，恢復連線後按「重試」。同欄衝突時先核對雙方內容，再選「採用資料庫版本」或「重新送出我的值」。重送仍會核對版號。
 
-草稿僅保留在目前分頁，強制關閉可能遺失未提交的內容。Legacy 或封存版本只供查閱。詳見[工作表規則](docs/REVISION_WORKSPACE.md#分工具編輯)與[並行測試方式](docs/TESTING.md#即時儲存與並行寫入)。
+草稿僅保留在目前分頁，強制關閉可能遺失未提交的內容。已封存的版本只供查閱。詳見[工作表規則](docs/REVISION_WORKSPACE.md#分工具編輯)與[並行測試方式](docs/TESTING.md#即時儲存與並行寫入)。
 
 ## 匯入 JSON
 
@@ -157,7 +157,9 @@ make legacy-verify TARGET_DB=drm_migration SOURCE=/path/to/legacy.sqlite
 make run TARGET_DB=drm_migration
 ```
 
-開啟終端顯示的 `Serving on` 網址，從側欄抽查 Node、Project、不同 Revision 的 Rule 描述與原檔。**遷移進來的 Legacy Revision 目前僅供查閱。** 若原服務仍在執行，請為驗收服務使用獨立設定檔，停用 `traefik-api.enable` 並使用不同的埠號或省略 `port`。
+開啟終端顯示的 `Serving on` 網址，從側欄抽查 Node、Project、不同 Revision 的 Rule 描述與原檔。若原服務仍在執行，請為驗收服務使用獨立設定檔，停用 `traefik-api.enable` 並使用不同的埠號或省略 `port`。
+
+**未封存的 Legacy Revision 可直接編輯。** 更新前端與後端即可沿用既有工作區，無須重新匯入。請在首次編輯前完成 `legacy-verify` 並備份。工作表會自動儲存，寫入後再用原複本對帳會偵測到目標內容變動。
 
 `TARGET_DB` 只套用於本次指令。完成對帳、備份及[上線前核對](docs/MIGRATION.md)後，若決定採用候選庫，再將服務設定檔的 `database.name` 改為驗收通過的庫名，重新啟動服務。請保留原工作區與 SQLite 備份供回查。
 

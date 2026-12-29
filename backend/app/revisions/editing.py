@@ -92,9 +92,11 @@ def edit(db, rid, work_id, data, *, source="api"):
             return dict(value=value, version=version)
         now = datetime.utcnow()
         if field == "second":
-            if old == "required":
+            # Migrated work can have a second owner while the requirement is still unknown.
+            second = db.get(m.OwnerWork, (work_id, 2))
+            if value == "none" and (old == "required" or second is not None):
                 raise Problem(409, "second_in_use", "已有 2nd 工作，禁止移除原有資料")
-            if value == "required":
+            if value == "required" and second is None:
                 db.add(m.OwnerWork(work_id=work_id, owner_no=2))
         elif field == "owner":
             entry.owner_id = None
