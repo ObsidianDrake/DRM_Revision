@@ -10,7 +10,8 @@ DRM_Revision 管理每個 Project 的多次 DRM 改版。**匯入一份新的 CP
 
 1. 在私人 `config.yml` 的 `eda_tools` 清單新增工具。每個工具需有固定的 `code` 和顯示用的 `name`。既有環境升級時請沿用資料庫中的工具代碼，以保留原有關聯。
 2. 重啟後，進入右上角的「設定」，按「新增 Node」，輸入名稱、啟用適用的工具並決定是否允許 2nd owner。
-3. 按「儲存變更」。匯入時會依照該 Node 顯示各工具的到期日。修改工具顯示名稱或停用工具都不影響舊 Revision 的快照。
+3. 按「儲存變更」。工作表只顯示匯入時存在且目前在該 Node 啟用的工具。停用工具後，既有 Revision 會隱藏該工具的欄位、到期日和篩選選項。重新啟用後會恢復原有資料。其他已開啟的分頁需重新整理。
+4. 每個 Revision 保留匯入時的工具名稱、期限與 2nd owner 設定。新增工具只套用到之後匯入的 Revision。
 
 詳見 [外部設定與升級](docs/DEPLOYMENT.md#eda-工具清單) 及 [config.example.yml](config.example.yml)。
 
@@ -48,7 +49,7 @@ make run
 
 1. 點「匯入 CPreport / JSON」，選 Alpha，在 Project 欄位輸入新名稱，填寫 Tool One／Tool Two 到期日。選取 [DRM.Diff.CPreport](samples/DRM.Diff.CPreport) 後按一次「匯入」，系統會一起建立 Project 和第一筆 Revision，包含 6 筆異動。
 2. 再按側欄同一個匯入按鈕，沿用帶入的 Project，填寫到期日並匯入 [DRM.Next.CPreport](samples/DRM.Next.CPreport)。第二版共 3 筆。重送完全相同的檔案可開啟原版本。
-3. 用側欄或 Revision 選單切換版本，點 M3.L.0.T 可在 Inline 與 Split 間切換。點檔名可下載原始報表。
+3. 用側欄或 Revision 選單切換版本，點 M3.L.0.T 可在 Inline 與 Split 間切換。點右上角檔名可預覽原始報表，在預覽視窗按「下載原檔」才會下載完整檔案。
 
 ![DRM 改版工作區](docs/images/revision-workspace.png)
 

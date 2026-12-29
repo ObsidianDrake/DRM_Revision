@@ -24,6 +24,20 @@ make executable
 env REVISION_DB_TEST_CONFIG=config.yml DRM_TEST_BINARY=backend/dist/DRM_Revision .venv/bin/python -m pytest -q backend/tests/integration/test_startup.py
 ```
 
+## 大型報表預覽
+
+[大型原檔測試](../frontend/tests/large-preview.spec.ts)預設使用 2 MiB 合成 CPreport。以下指令將該案例改用 100 MiB，並執行[預覽操作測試](../frontend/tests/report-preview.spec.ts)。請先確認測試機有足夠空間可存放上傳檔、暫存檔及資料庫複本。
+
+```sh
+make frontend
+cd frontend
+env REVISION_DB_TEST_CONFIG=config.yml DRM_TEST_LARGE_PREVIEW=1 npm test -- large-preview.spec.ts report-preview.spec.ts
+```
+
+檔案用範例的 3 條 Rule 和重複分隔線產生，單獨驗證原檔大小的影響。測試用 Chrome 實際上傳，開啟預覽並翻 80 次，在第 81 段檢查只讀取 21 批、每批 64 KiB。記錄開啟前、翻頁後與關閉後經垃圾回收的 JavaScript 堆積記憶體用量，單位為 bytes。此數值未包含瀏覽器程序的全部記憶體或執行期間的峰值。另測密集換行、超長單行、延遲取消、過大回應、重試與下載一致性。
+
+2026-12-29 在隔離 MariaDB 與 Chrome 實測 100 MiB 合成檔案。翻至第 81 段共讀取 1.3125 MiB 原文，發出 21 次預覽請求。開啟前、翻頁後、關閉後的 JavaScript 堆積記憶體分別為 3,251,744、4,251,984、4,038,040 bytes。此案例只測原檔預覽，未量測大量 Rule 的查詢效能。
+
 ## 即時儲存與並行寫入
 
 在可建立測試庫的本機 MariaDB 執行以下兩項驗證。瀏覽器測試會使用範例工具和合成資料，僅取用設定檔的資料庫連線資訊。設定檔路徑可從專案根目錄指定。
@@ -47,6 +61,7 @@ env REVISION_DB_TEST_CONFIG=config.yml make test-frontend
 | [大檔匯入](../backend/tests/integration/test_large_import.py)、[腳本](../backend/tests/integration/test_startup.py) | 預設無大小限制、分塊回讀與完整性、移除預覽端點、舊檔升級、管理員選設上限、命令列單次上傳 |
 | [JSON v1 解析](../backend/tests/unit/test_json_report.py)、[匯入交易](../backend/tests/integration/test_json_report.py)、[Chrome](../frontend/tests/report-json.spec.ts) | 路徑原樣保存、報表無須存在、三類異動、SAME 排除、空版、錯誤定位、原檔下載、重新整理及原文對照 |
 | [EDA 工具](../backend/tests/integration/test_tool_config.py)、[首次設定](../frontend/tests/onboarding.spec.ts) | 空白工作區、工具名稱與 ID、啟用與停用、三個工具欄位、受影響 Node 的版本與歷史快照 |
+| [工具欄寬](../frontend/tests/column-width.spec.ts) | 隔離測試服務新增第三個合成工具。檢查一至三工具的表頭與各列對齊、分隔線數目、拖曳上下限、篩選後還原、水平捲動時的固定紀錄欄，以及第三欄的 Owner 獨立儲存。 |
 | [Node 設定 API](../backend/tests/integration/test_node_settings.py) 與[瀏覽器操作](../frontend/tests/node-settings.spec.ts) | 新增、排序、切換工具及 2nd owner、多列儲存、衝突時保留草稿與整批回滾、稽核及手機版 |
 | [遷移測試](../backend/tests/integration/test_migration.py) | 拒絕異質資料庫、鍵與限制、Legacy 快照、孤兒資料隔離、姓名、時間、附件、失敗續跑和對帳 |
 | [交接第 8 項離線檢查](../backend/tests/unit/test_legacy_check.py)和[唯讀對帳](../backend/tests/integration/test_legacy_verify.py) | 無 MariaDB 連線時的 SQLite 檢查、結構及觸發器差異、未合併日誌、例外統計、報告權限、禁止寫入和續跑、父層與原文對應、附件所屬版本 |

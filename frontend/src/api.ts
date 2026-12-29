@@ -12,16 +12,47 @@ export class ApiError extends Error {
   }
 }
 
-export async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
+// Enforce a byte limit before JSON parsing even for compressed or chunked responses.
+async function boundedJson(response: Response, limit: number) {
+  const reader = response.body?.getReader()
+  if (!reader) throw new Error('Missing response body')
+  const decoder = new TextDecoder()
+  let text = ''
+  let remaining = limit
+  while (true) {
+    const { done, value } = await reader.read()
+    if (done) return JSON.parse(text + decoder.decode())
+    remaining -= value.byteLength
+    if (remaining < 0) {
+      void reader.cancel()
+      throw new ApiError({
+        code: 'response_too_large',
+        message: '回應超出預覽範圍，請下載原檔檢視。',
+      })
+    }
+    text += decoder.decode(value, { stream: true })
+  }
+}
+
+export async function api<T>(
+  path: string,
+  options: RequestInit & { maxResponseBytes?: number } = {},
+): Promise<T> {
+  const { signal, maxResponseBytes, ...request } = options
   const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), 60000)
+  const abort = () => controller.abort()
+  if (signal?.aborted) abort()
+  signal?.addEventListener('abort', abort)
+  const timer = setTimeout(abort, 60000)
   try {
     const response = await fetch(new URL('./api/' + path, document.baseURI), {
       cache: 'no-store',
       signal: controller.signal,
-      ...options,
+      ...request,
     })
-    const body = await response.json()
+    const body = maxResponseBytes
+      ? await boundedJson(response, maxResponseBytes)
+      : await response.json()
     if (!response.ok)
       throw new ApiError(body.error ?? { code: 'http', message: '伺服器無法處理請求' })
     return body
@@ -30,6 +61,7 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<T
     throw new ApiError({ code: 'network', message: '無法連線至服務，請稍後重試' })
   } finally {
     clearTimeout(timer)
+    signal?.removeEventListener('abort', abort)
   }
 }
 

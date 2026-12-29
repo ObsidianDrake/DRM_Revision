@@ -118,7 +118,7 @@ def work_rows(db, ids):
     return rows
 
 
-def page(db, rid, offset, limit, q, change_type, tool_id, status):
+def page(db, rid, offset, limit, q, change_type, tool_ids, status):
     get_revision(db, rid)
     c = m.RuleChange
     where = [c.revision_id == rid]
@@ -126,10 +126,10 @@ def page(db, rid, offset, limit, q, change_type, tool_id, status):
         where.append(c.display_name.contains(q, autoescape=True))
     if change_type:
         where.append(c.change_type == change_type)
-    if status is not None or tool_id is not None:
+    if status is not None or tool_ids is not None:
         query = select(m.ToolWork.id).where(m.ToolWork.change_id == c.id)
-        if tool_id is not None:
-            query = query.where(m.ToolWork.tool_id == tool_id)
+        if tool_ids is not None:
+            query = query.where(m.ToolWork.tool_id.in_(tool_ids))
         if status is not None:
             query = query.join(m.OwnerWork).where(m.OwnerWork.status_code == status)
         where.append(query.exists())

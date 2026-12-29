@@ -5,12 +5,13 @@ import { expect, type Page } from '@playwright/test'
 export const field = (page: Page, name: string) =>
   page.locator('tbody tr').filter({ hasText: 'M3.L.0.T' }).getByLabel(name, { exact: true })
 
-type Layout = { single?: boolean; allowSecond?: boolean; report?: Buffer; visibleRows?: number }
+type Layout = { toolCount?: number; allowSecond?: boolean; report?: Buffer; visibleRows?: number }
 
 export async function project(page: Page, options: Layout = {}) {
-  const { single = false, allowSecond = !single, report, visibleRows = 3 } = options
+  const { toolCount = 2, allowSecond = toolCount > 1, report, visibleRows = 3 } = options
   const { nodes, tools } = await (await page.request.get('./api/v1/nodes')).json()
-  const selected = single ? tools.slice(0, 1) : tools
+  const selected = tools.slice(0, toolCount)
+  expect(selected).toHaveLength(toolCount)
   const node = await page.request.post('./api/v1/nodes', {
     data: {
       code: 'Demo-' + randomUUID().slice(0, 6),

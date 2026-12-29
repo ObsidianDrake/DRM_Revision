@@ -2,7 +2,9 @@
 
 from hashlib import sha256
 
-from sqlalchemy import insert, select
+from sqlalchemy import func, insert, select
+
+from app.core.errors import Problem
 
 from .models import RevisionFile, RevisionFileChunk
 
@@ -47,3 +49,32 @@ def read_file(conn, file):
     )
     with conn.execute(stmt) as rows:
         yield from rows.scalars()
+
+
+def read_window(db, revision_id, file_id, offset, limit):
+    """Read a bounded byte window from either inline or chunked originals."""
+    file = RevisionFile
+    scope = (file.revision_id == revision_id, file.id == file_id)
+    meta = db.execute(select(file.byte_size, func.length(file.file_bytes)).where(*scope)).first()
+    if meta is None:
+        raise Problem(404, "file_not_found", "找不到原始檔案")
+    size, inline = meta
+    if offset > size:
+        raise Problem(422, "invalid_offset", "預覽位置超出檔案範圍")
+    end = min(offset + limit, size)
+    parts = []
+    while offset < end:
+        if offset < inline:
+            column, where, start, block_size = file.file_bytes, scope, offset, inline
+        else:
+            chunk = RevisionFileChunk
+            number, start = divmod(offset - inline, BLOCK_BYTES)
+            column, block_size = chunk.data, BLOCK_BYTES
+            where = (chunk.file_id == file_id, chunk.chunk_no == number + 1)
+        count = min(end - offset, block_size - start)
+        part = db.scalar(select(func.substr(column, start + 1, count)).where(*where))
+        if part is None or len(part) != count:
+            raise Problem(500, "incomplete_file", "原始檔案資料不完整")
+        parts.append(part)
+        offset += count
+    return b"".join(parts), end == size

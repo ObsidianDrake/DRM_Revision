@@ -1,4 +1,4 @@
-import { type MouseEvent, type ReactNode, useEffect, useRef } from 'react'
+import { type MouseEvent, type ReactNode, useLayoutEffect, useRef } from 'react'
 import { X } from 'lucide-react'
 
 function onBackdrop(event: MouseEvent<HTMLDialogElement>) {
@@ -27,7 +27,8 @@ export function Modal({
 }) {
   const ref = useRef<HTMLDialogElement>(null)
   const startedOutside = useRef(false)
-  useEffect(() => {
+  // Close before removal so the browser restores focus to the trigger.
+  useLayoutEffect(() => {
     const dialog = ref.current!
     dialog.showModal()
     return () => dialog.close()

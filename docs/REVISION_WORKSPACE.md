@@ -29,7 +29,8 @@ make run CONFIG=config.yml
 
 1. 在 Node 與工具交叉的格子切換開關。每列至少啟用一種工具。勾選「2nd owner」後，可為這個工具的個別 Rule 指派第二位負責人。
 2. 按左側上下箭頭調整順序。按「新增 Node」在表格末端輸入新名稱並選擇工具。新列的叉號可取消該筆新增。
-3. 淺藍列代表尚未儲存。按「儲存變更」一次提交所有修改，按「取消」放棄草稿。儲存排序後側欄會依設定順序顯示。工具配置只影響之後的匯入，既有 Revision 保留匯入時的配置。
+3. 淺藍列代表尚未儲存。按「儲存變更」一次提交所有修改，按「取消」放棄草稿。儲存排序後側欄會依設定順序顯示。
+4. 停用工具後，該 Node 底下所有 Revision 的工作表都會隱藏該工具的欄位、到期日與篩選選項。其他已開啟的分頁需重新整理。重新啟用同一工具會恢復原有工作與期限。新增工具和調整 2nd owner 設定只套用到之後的匯入。
 
 若另一分頁先修改同一個 Node，整批變更都不會寫入。畫面會保留草稿並指出發生衝突的 Node。按「重新載入」並確認後會捨棄草稿並載入最新設定。[手機版](images/node-settings-mobile.png) 按 Node 列出各工具，可在視窗內捲動。
 
@@ -43,13 +44,23 @@ make run CONFIG=config.yml
 | 點 M3.L.0.T | 可檢視 5.9 改成 0.04，切換 Inline／Split、放大或收合長文相同部分。 |
 | 再從側欄按「匯入 CPreport / JSON」，確認已帶入 Alpha 和 Project A，填寫期限後匯入相同檔案 | 自動開啟原版本並提示重複，保留原本的期限、工作及原檔。 |
 | 同一 Project 改用 [DRM.Next.CPreport](../samples/DRM.Next.CPreport)，按「匯入」 | revision-b.zip → revision-c.zip 有 3 筆。M3.L.0.T 改為 0.08。原版本仍可開啟。 |
-| 透過側欄或 Revision 下拉選單回到舊版，再重新整理 | 側欄只顯示版本名稱，上方選單保留編號。網址保留 Project 與版本。可依異動類型和名稱篩選，每頁 50 筆。點上方檔名即可下載該次原檔。 |
+| 透過側欄或 Revision 下拉選單回到舊版，再重新整理 | 側欄只顯示版本名稱，上方選單保留編號。網址保留 Project 與版本。可依異動類型和名稱篩選，每頁 50 筆。點上方檔名可預覽該次原檔。 |
 
 ![Alpha 第二次改版和兩個工具的查閱畫面](images/revision-workspace.png)
 
+### 預覽與下載原檔
+
+點工作區右上角的檔名，或窄螢幕上的預覽圖示，即可在對話框檢視該版上傳的 CPreport 或 JSON 原文。可切換「自動換行」，也可用 Esc、右上角的關閉按鈕或點選灰色背景返回工作表。按「下載原檔」會下載整份原始檔案。
+
+預覽每次向伺服器讀取最多 64 KiB 原文。每個畫面只排版一段，最多 16,384 個 UTF-16 編碼單位或 512 個換行，以先達到的限制為準。「自動換行」產生的視覺換行不計入。系統會保留跨段的中文字、代理對與 CRLF。
+
+用「上一段」和「下一段」瀏覽。瀏覽器先使用當前資料，讀到邊界才請求下一批。往回翻時依位置重新取得舊資料，避免累積整份報表。關閉視窗會取消未完成的讀取。若預覽回應異常過大，或舊版附件無法以 UTF-8 顯示，可下載原檔。
+
+![合成報表預覽與下載原檔按鈕](images/report-preview.png)
+
 ### JSON v1
 
-從「匯入 CPreport / JSON」選取 [DRM.Reports.json](../samples/DRM.Reports.json)，按「匯入」。這份範例只需上傳 JSON 一個檔案。匯入後可在 Revision 工作區展開「CPreport 路徑」查閱原始路徑。後端不會檢查這些檔案是否存在，也不會開啟、複製或下載它們。右上角可下載收到的 JSON 原檔。
+從「匯入 CPreport / JSON」選取 [DRM.Reports.json](../samples/DRM.Reports.json)，按「匯入」。這份範例只需上傳 JSON 一個檔案。匯入後可在 Revision 工作區展開「CPreport 路徑」查閱原始路徑。後端不會檢查這些檔案是否存在，也不會開啟、複製或下載它們。點右上角檔名可預覽收到的 JSON 原檔。
 
 | 欄位 | 行為 |
 | --- | --- |
@@ -81,16 +92,22 @@ make run CONFIG=config.yml
 
 ### 分工具編輯
 
-開啟[第二次改版](../samples/DRM.Next.CPreport)，選擇一條 Modified 的 Rule。每一列依 Revision 的工具快照顯示。窄螢幕會將各工具上下排列。設定中改動工具與角色只影響後續匯入。
+開啟[第二次改版](../samples/DRM.Next.CPreport)，選擇一條 Modified 的 Rule。工作表依工具 ID 比對 Revision 快照與 Node 目前啟用的工具，僅顯示兩邊都有的欄位。若沒有符合的工具，仍可檢視 Rule、註記及修改紀錄。歷史紀錄中的工具名稱依匯入時的快照顯示。
+
+每個可見的 EDA 工具使用一欄，Owner、Status、QA 和 Review 的表頭與輸入區共用同一套排版。桌面工作表的「紀錄」欄固定在最右側，寬度為 72 px。工具預設均分可用空間，最右側工具延伸到「紀錄」欄前。各欄的輸入區最寬 600 px。若空間不足以容納所有工具，可在表格內水平捲動。
+
+變更視窗大小、調整側欄或切換工具篩選時會重新計算上限。瀏覽器以工具 ID 記住手動設定的欄寬，空間恢復後沿用原先的偏好。若瀏覽器封鎖本機儲存，仍可在目前工作表調整。
 
 ![分工具編輯與狀態篩選](images/work-editing.png)
 
 | 操作 | 驗證方式 |
 | --- | --- |
+| 工具欄寬 | 只在相鄰工具之間提供分隔線。一個工具沒有分隔線，兩個工具有一條，三個工具有兩條。拖曳分隔線調整左欄，右側工具自動分配剩餘空間。手動調整的範圍為 320～600 px，須為右側每個工具保留至少 320 px。 |
+| 還原與微調 | 雙擊分隔線或按 Enter 還原自動欄寬。選取分隔線後可用左右方向鍵每次微調 8 px，Home 和 End 分別跳至最窄和目前可用的最寬值。 |
 | 個別判定 | 在 Tool One 輸入 1st Owner，游標留在欄內即可看到儲存結果。將 Status 改成 Coding。選「需要 2nd Owner」後，將 2nd 改為 Wording 並勾選它的 QA。兩個狀態可不同，Tool Two 不受影響。 |
 | 2nd Owner | 「待確認」與「不需要」分開記錄。可把「不需要」改為「需要」，建立後保留位置及既有紀錄。未開放 2nd 的工具隱藏該列。 |
 | Review | 兩位 Owner 各有 QA，每個工具只有一個 Review。QA 與 Review 目前可各自勾選，改判不自動清除。正式限制、完成率及 Reviewer 指派尚待使用者確認。 |
-| 篩選 | EDA 工具選單切換要顯示的欄位。狀態選單比對選定工具的任一 Owner，選全部工具則比對所有工具。與名稱及 Type 篩選同時生效。Type 數字仍顯示整版各類異動筆數。 |
+| 篩選 | EDA 工具選單切換要顯示的欄位。狀態選單比對所選工具的任一 Owner，選「全部工具」時只比對工作表目前顯示的工具。與名稱及 Type 篩選同時生效。Type 數字仍顯示整版各類異動筆數。 |
 | 註記 | 每條異動共用一組 Comment 與 Note，兩者各有版號。可輸入多行或清空，變更立即排入儲存。關閉視窗會等兩欄都寫入完成。失敗時保留視窗及草稿。原文視窗也會顯示已寫入的非空註記。 |
 | 修改紀錄 | 點時鐘圖示。系統依異動 ID 查詢，每頁 20 筆，最新在前，顯示工具、位置、欄位、前後值、時間、來源與版本。同版同名 Rule 各自查詢。時間依瀏覽器本機時區顯示。 |
 | 未完成的變更 | 工作表下方顯示組字中、儲存中、儲存失敗或編輯衝突。仍有未完成的變更時，系統阻擋切換 Project、Revision、分頁及篩選條件。重新整理或離頁會請瀏覽器提示確認。 |
@@ -140,7 +157,8 @@ python3.9 scripts/import_revision.py samples/DRM.Next.CPreport --base http://127
 | POST `/imports` | 以 application/octet-stream 傳一次原檔。查詢參數為 filename 和 target 的 JSON 字串。回傳 project_id、revision_id、duplicate |
 | GET `/projects/{id}/revisions` | 目前版本與完整版本清單 |
 | GET `/revisions/{rid}`、GET `/revisions/{rid}/files/{fid}` | 版本摘要、工具快照、期限、警告與原檔下載 |
-| GET `/revisions/{rid}/changes` | offset、limit（1～200）、q、change_type、tool_id、status 依需求篩選 |
+| GET `/revisions/{rid}/files/{fid}/preview` | 以原檔位元組位置 `offset` 讀取預覽，預設從 0 開始。回傳 `text` 與下一段的 `next_offset`，末段為 `null`。 |
+| GET `/revisions/{rid}/changes` | offset、limit（1～200）、q、change_type、tool_id、status 依需求篩選。可重複指定 `tool_id`，任一指定工具符合狀態就計入，分頁前先過濾。回傳的 work 保留完整歷史關聯。 |
 | GET `/revisions/{rid}/changes/{cid}` | Old、New、來源位置、註記和各工具工作 |
 | PATCH `/revisions/{rid}/work/{wid}` | 欄位、版本與新值，依下方規則指定位置 |
 | PATCH `/revisions/{rid}/changes/{cid}/comment` 或 `/note` | body 與 version。初次版號 0，清空用空字串 |

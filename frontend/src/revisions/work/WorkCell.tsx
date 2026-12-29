@@ -3,22 +3,6 @@ import { states, type Owner, type Tool, type Work } from '../data'
 import { FieldIssue } from './Feedback'
 import { useField, useTextField } from './useField'
 
-export function WorkHeading({ tool }: { tool: Tool }) {
-  return (
-    <th scope="col" className="work-heading">
-      <strong title={tool.name}>{tool.name}</strong>
-      <div className="work-layout">
-        <div className="owner-line">
-          <span>Owner</span>
-          <span>Status</span>
-          <span>QA</span>
-        </div>
-        <span>Review</span>
-      </div>
-    </th>
-  )
-}
-
 type Props = { tool: Tool; work: Work; readOnly: boolean }
 
 function OwnerLine({ work, owner, readOnly, tool }: Props & { owner: Owner }) {

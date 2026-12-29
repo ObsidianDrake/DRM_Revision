@@ -70,22 +70,24 @@ export function label(v: Pick<Version, 'document' | 'from_label' | 'to_label'>) 
 }
 export const states = ['未處理', 'Coding', 'Wording', 'Reject', 'Reject-Completed']
 
-export function useLoad<T>(path: string, refresh = 0): { data?: T; error?: string } {
+export function useLoad<T>(
+  path: string,
+  refresh: number | string = 0,
+  maxResponseBytes?: number,
+): { data?: T; error?: string } {
   const [result, setResult] = useState<{ key: string; data?: T; error?: string }>()
   const key = path + '#' + refresh
   useEffect(() => {
     if (!path) return
-    let current = true
-    api<T>('v1/' + path)
+    const request = new AbortController()
+    api<T>('v1/' + path, { signal: request.signal, maxResponseBytes })
       .then((data) => {
-        if (current) setResult({ key, data })
+        if (!request.signal.aborted) setResult({ key, data })
       })
       .catch((err) => {
-        if (current) setResult({ key, error: err.message })
+        if (!request.signal.aborted) setResult({ key, error: err.message })
       })
-    return () => {
-      current = false
-    }
-  }, [path, key])
+    return () => request.abort()
+  }, [path, key, maxResponseBytes])
   return result?.key === key ? result : {}
 }

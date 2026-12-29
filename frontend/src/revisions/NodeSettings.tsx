@@ -130,8 +130,8 @@ export function NodeSettings({
         <div className="node-hint">
           <Info />
           <p>
-            EDA 工具清單來自伺服器設定檔的 <code>eda_tools</code>。勾選 2nd owner 可為個別 Rule
-            指派第二位負責人。變更只影響之後匯入的 Revision。
+            停用工具會隱藏既有 Revision 的欄位和到期日，重新啟用可恢復顯示。新增工具與 2nd owner
+            設定只套用到之後匯入的 Revision。
           </p>
         </div>
         {error && (

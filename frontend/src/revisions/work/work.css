@@ -24,12 +24,21 @@
   text-overflow: ellipsis;
 }
 .rev-grid thead th:last-child {
-  width: 72px;
+  padding-inline: 0;
   text-align: center;
+}
+@media (width > 980px) {
+  .rev-grid thead th:last-child,
+  .rev-grid td.rule-actions {
+    position: sticky;
+    width: var(--actions-width);
+    right: 0;
+    box-shadow: -1px 0 #e4e9f1;
+  }
 }
 .rev-grid .work-heading,
 .rev-grid .work-cell {
-  padding: 5px 7px;
+  padding: 5px 12px 5px 7px;
 }
 .work-heading strong {
   color: #253b60;
@@ -38,6 +47,28 @@
   overflow: hidden;
   text-overflow: ellipsis;
   font-size: 13px;
+}
+.work-divider {
+  position: absolute;
+  inset: 0 -1px 0 auto;
+  width: 12px;
+  cursor: col-resize;
+  touch-action: none;
+  user-select: none;
+  display: grid;
+  place-items: center;
+  color: #93a4bd;
+}
+.work-divider::before {
+  content: '';
+  width: 2px;
+  height: 18px;
+  border-inline: 1px solid;
+}
+.work-divider:is(:hover, :focus-visible, :active) {
+  color: var(--blue);
+  background: #dce7ff;
+  box-shadow: inset -2px 0 var(--blue);
 }
 .work-heading .work-layout {
   margin-top: 2px;
@@ -53,6 +84,7 @@
   column-gap: 4px;
 }
 .work-layout {
+  max-width: var(--tool-max);
   grid-template-columns: minmax(0, 1fr) 42px;
   text-align: center;
 }
@@ -149,6 +181,9 @@
 .work-cell :is(input, select):focus {
   outline: 2px solid var(--blue);
   outline-offset: -1px;
+}
+.rule-actions {
+  background: white;
 }
 .rev-grid td.rule-actions {
   padding: 3px;
@@ -302,6 +337,8 @@ dialog:is(.rule-history, .rule-notes)[open] {
   .work-filters {
     margin-left: 0;
   }
+}
+@media (max-width: 980px) {
   .rev-grid table {
     min-width: 0 !important;
   }

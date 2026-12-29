@@ -3,7 +3,7 @@ from tempfile import TemporaryFile
 from typing import Literal, Optional
 from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, ValidationError
@@ -14,6 +14,7 @@ from app.core.errors import Problem
 from app.database.files import read_file
 from app.database.models import RevisionFile
 from app.revisions import catalog, editing, importing, queries
+from app.revisions.preview import preview
 
 from .dependencies import session
 
@@ -77,11 +78,11 @@ def page(
     limit: int = Query(50, ge=1, le=200),
     q: str = Query("", max_length=512),
     change_type: Optional[Literal["new", "modified", "removed"]] = None,
-    tool_id: Optional[int] = None,
+    tool_ids: Optional[list[int]] = Query(None, alias="tool_id"),
     status: Optional[int] = Query(None, ge=0, le=4),
     db: Session = Depends(session),
 ):
-    return queries.page(db, revision_id, offset, limit, q.strip(), change_type, tool_id, status)
+    return queries.page(db, revision_id, offset, limit, q.strip(), change_type, tool_ids, status)
 
 
 @router.get("/revisions/{revision_id}/changes/{change_id}")
@@ -126,6 +127,18 @@ def history(
     db: Session = Depends(session),
 ):
     return queries.history(db, revision_id, before, limit, change_id)
+
+
+@router.get("/revisions/{revision_id}/files/{file_id}/preview")
+def preview_file(
+    revision_id: int,
+    file_id: int,
+    response: Response,
+    offset: int = Query(0, ge=0),
+    db: Session = Depends(session),
+):
+    response.headers["Cache-Control"] = "no-store"
+    return preview(db, revision_id, file_id, offset)
 
 
 @router.get("/revisions/{revision_id}/files/{file_id}")

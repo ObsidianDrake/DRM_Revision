@@ -1,0 +1,100 @@
+dialog.report-preview[open] {
+  display: flex;
+  flex-direction: column;
+  width: min(1100px, 94vw);
+  max-width: 96vw;
+  height: 84dvh;
+  max-height: 94dvh;
+  overflow: hidden;
+}
+.report-preview :is(header, footer) {
+  flex: none;
+  padding: 12px 18px;
+  gap: 10px;
+}
+.report-preview header > svg {
+  width: 23px;
+  height: 23px;
+  color: var(--blue);
+}
+.preview-title {
+  flex: 1;
+  min-width: 0;
+}
+.preview-title h2 {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 16px;
+}
+.report-preview .primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 12px;
+  font-size: 13px;
+  text-decoration: none;
+}
+.report-preview .primary:hover {
+  background: #1745bf;
+}
+.preview-message {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  padding: 16px;
+}
+.report-preview pre {
+  flex: 1;
+  contain: strict;
+  min-height: 0;
+  min-width: 0;
+  margin: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 18px 22px;
+  font:
+    13px/1.65 ui-monospace,
+    Consolas,
+    monospace;
+  tab-size: 4;
+  background: var(--light);
+}
+.report-preview pre:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: -2px;
+}
+.report-preview .wrapped {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.report-preview footer {
+  padding-block: 9px;
+  gap: 6px;
+}
+.preview-wrap {
+  margin-right: auto;
+  font-size: 13px;
+  padding: 6px 9px;
+  border-radius: 6px;
+}
+.preview-wrap[aria-pressed='true'] {
+  color: var(--blue);
+  background: var(--pale);
+}
+@media (max-width: 600px) {
+  .report-preview :is(header, footer, pre) {
+    gap: 4px;
+    padding: 10px;
+  }
+  .report-preview header > svg {
+    display: none;
+  }
+  .preview-title small {
+    display: block;
+    overflow-wrap: anywhere;
+  }
+}

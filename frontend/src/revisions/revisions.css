@@ -62,7 +62,7 @@
 .rev-filters,
 .rev-deadlines,
 .rev-pages,
-.rev-top a {
+.report-file {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -97,23 +97,27 @@
 .rev-pages {
   flex: none;
 }
-.rev-top h2,
-.rev-top a span,
+.rev-top > h2,
+.report-file span,
 .rev-grid .rule-name span {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.rev-top h2 {
+.rev-top > h2 {
   font-size: 19px;
   letter-spacing: -0.25px;
 }
-.rev-top a {
+.report-file {
   margin-left: auto;
   max-width: 40%;
-  text-decoration: none;
+  padding: 5px 8px;
+  border-radius: 6px;
   color: var(--blue);
   font-size: 13px;
+}
+.report-file:hover {
+  background: var(--pale);
 }
 .rev-deadlines {
   flex-wrap: wrap;
@@ -216,19 +220,10 @@
   border-radius: 9px;
   flex: auto;
 }
-.rev-grid table {
-  min-width: 608px;
-}
 .rev-grid thead th {
   border-top: 0;
   width: auto;
   font-weight: 600;
-}
-.rev-grid th:first-child {
-  width: 18%;
-}
-.rev-grid thead th:nth-child(2) {
-  width: 88px;
 }
 .rev-grid td {
   padding: 6px 12px;
@@ -298,8 +293,11 @@
   .rev-selector label,
   .rev-selector > svg,
   .rev-pages small,
-  .rev-top a span {
+  .report-file span {
     display: none;
+  }
+  .report-file {
+    flex: none;
   }
   .rev-toggle button {
     padding-inline: 6px;

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
 
 test('JSON v1 stores paths, displays changes and skips SAME across reloads', async ({
@@ -39,7 +40,12 @@ test('JSON v1 stores paths, displays changes and skips SAME across reloads', asy
   await expect(page.locator('aside .rev-links button span')).toHaveText([
     'DR_001_0426 → DR_001_0503',
   ])
-  await expect(page.locator('.rev-top a')).toHaveText(['DRM.Reports.json'])
+  await page.getByRole('button', { name: '預覽報表 DRM.Reports.json' }).click()
+  await expect(dialog.getByLabel('報表原文')).toBeVisible()
+  expect(await dialog.locator('pre').textContent()).toBe(
+    readFileSync('../samples/DRM.Reports.json', 'utf8'),
+  )
+  await page.keyboard.press('Escape')
   await page.getByText('CPreport 路徑（5）').click()
   await expect(page.locator('dd')).toHaveCount(5)
   await expect(page.locator('dd').last()).toHaveText(

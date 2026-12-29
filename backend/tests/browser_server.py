@@ -6,7 +6,7 @@ import signal
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from app.core.config import load
+from app.core.config import EDATool, load
 from app.core.logging import setup_logging
 from app.runtime.server import serve
 
@@ -22,6 +22,8 @@ def main():
     local = None
     with TemporaryDirectory() as folder:
         if args.config is None:
+            # Exercise multi-tool layouts only in the isolated browser test catalog.
+            config.eda_tools.append(EDATool(code="tool_three", name="Tool Three"))
             local = os.getenv("REVISION_DB_TEST_CONFIG")
             if local:
                 local = str(ROOT / local)

@@ -1,5 +1,7 @@
 .node-settings {
-  width: min(852px, 95vw);
+  width: fit-content;
+  min-width: min(852px, 95vw);
+  max-width: 95vw;
   max-height: 90dvh;
 }
 .node-settings[open] {
@@ -150,7 +152,8 @@
 }
 .node-tool {
   justify-content: center;
-  gap: 20px;
+  flex-wrap: wrap;
+  gap: 6px 20px;
 }
 .node-tool > strong {
   display: none;

@@ -64,7 +64,7 @@ test('two tools use independent owner positions, status, QA and review with filt
 test('annotations persist through dismissal, reopen with their latest versions and clear', async ({
   page,
 }) => {
-  await project(page, { single: true })
+  await project(page, { toolCount: 1 })
   await expect(page.locator('.owner-line input[type="checkbox"]')).toHaveCount(3)
   await expect(page.getByLabel(/2nd Owner/)).toHaveCount(0)
   await expect(page.getByLabel('篩選 EDA 工具')).toHaveCount(0)
@@ -154,7 +154,7 @@ test('failed PATCH keeps the note draft, blocks dismissal and can be retried', a
 })
 
 test('legacy source keeps the badge and allows editing work and notes', async ({ page }) => {
-  const { revision_id } = await project(page, { single: true })
+  const { revision_id } = await project(page, { toolCount: 1 })
   await page.route('**/api/v1/revisions/' + revision_id, async (route) => {
     const response = await route.fetch()
     await route.fulfill({ response, json: { ...(await response.json()), source: 'legacy' } })
@@ -267,12 +267,16 @@ test('a pending write blocks navigation and a later revision keeps its own work'
   await expect(first).toHaveValue('')
 })
 
-test('all four tool and owner layouts retain their own controls after Node settings change', async ({
+test('all four layouts hide disabled tools and retain the imported owner policy', async ({
   page,
 }) => {
-  for (const single of [true, false]) {
+  for (const toolCount of [1, 2]) {
     for (const allowSecond of [true, false]) {
-      const { nodeId } = await project(page, { single, allowSecond })
+      const { nodeId } = await project(page, { toolCount, allowSecond })
+      const count = 3 * toolCount
+      await expect(page.getByLabel(/1st Owner$/)).toHaveCount(count)
+      await expect(page.getByLabel(/2nd Owner 需求$/)).toHaveCount(allowSecond ? count : 0)
+      await expect(page.locator('tbody .review-check')).toHaveCount(count)
       const { nodes, tools } = await (await page.request.get('./api/v1/nodes')).json()
       const node = nodes.find((item: { id: string }) => item.id === nodeId)
       const changed = await page.request.put('./api/v1/nodes/' + nodeId, {
@@ -285,10 +289,10 @@ test('all four tool and owner layouts retain their own controls after Node setti
       })
       expect(changed.ok(), await changed.text()).toBeTruthy()
       await page.reload()
-      const count = single ? 3 : 6
-      await expect(page.getByLabel(/1st Owner$/)).toHaveCount(count)
-      await expect(page.getByLabel(/2nd Owner 需求$/)).toHaveCount(allowSecond ? count : 0)
-      await expect(page.locator('tbody .review-check')).toHaveCount(count)
+      await expect(page.locator('.work-heading strong')).toHaveText(['Tool One'])
+      await expect(page.getByLabel(/1st Owner$/)).toHaveCount(3)
+      await expect(page.getByLabel(/2nd Owner 需求$/)).toHaveCount(allowSecond ? 3 : 0)
+      await expect(page.locator('tbody .review-check')).toHaveCount(3)
       if (allowSecond) {
         await field(page, 'Tool One 2nd Owner 需求').selectOption('required')
         await expect(field(page, 'Tool One 2nd Owner')).toBeEditable()

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { field, project, saved } from './work-fixture'
 
 async function settings(page: Page) {
   await page.getByRole('button', { name: '設定', exact: true }).click()
@@ -6,6 +7,63 @@ async function settings(page: Page) {
   await expect(dialog).toBeVisible()
   return dialog
 }
+
+test('disabling a tool hides its existing column, deadline and status matches without losing history', async ({
+  page,
+}) => {
+  const { project_id, revision_id } = await project(page)
+  await page.goto('./#/projects/' + project_id)
+  const heading = page.locator('.work-heading strong')
+  const deadline = page.locator('.rev-deadlines span').filter({ hasText: 'Tool Two' })
+  const toolFilter = page.getByLabel('篩選 EDA 工具')
+  const statusFilter = page.getByLabel('篩選 Owner 狀態')
+  const targetStatus = field(page, 'Tool Two 1st Status')
+  const node = await page.locator('.breadcrumb span').innerText()
+  async function toggle(enabled: boolean) {
+    const dialog = await settings(page)
+    await dialog.getByLabel(node + ' Tool Two 啟用', { exact: true }).setChecked(enabled)
+    await dialog.getByRole('button', { name: '儲存變更' }).click()
+    await expect(dialog).toHaveCount(0)
+    await expect(page.locator('#revision')).toHaveValue(revision_id)
+  }
+  await expect(heading).toHaveText(['Tool One', 'Tool Two'])
+  await expect(deadline).toBeVisible()
+  await targetStatus.selectOption('1')
+  await saved(page)
+  await toolFilter.selectOption({ label: 'Tool Two' })
+  await toggle(false)
+  await expect(heading).toHaveText(['Tool One'])
+  await expect(deadline).toHaveCount(0)
+  await expect(toolFilter).toHaveCount(0)
+  await expect(targetStatus).toHaveCount(0)
+  await page.reload()
+  await expect(heading).toHaveText(['Tool One'])
+  await statusFilter.selectOption('1')
+  await expect(page.getByText('沒有符合的 Rule')).toBeVisible()
+  await statusFilter.selectOption('')
+  await field(page, '修改紀錄').click()
+  await expect(page.getByRole('dialog')).toContainText('Tool Two · 1st · Status')
+  await page.keyboard.press('Escape')
+  await toggle(true)
+  await expect(heading).toHaveText(['Tool One', 'Tool Two'])
+  await expect(deadline).toBeVisible()
+  await expect(targetStatus).toHaveValue('1')
+})
+
+test('no overlap with the snapshot still shows rules and does not invent new tool work', async ({
+  page,
+}) => {
+  await project(page, { toolCount: 1 })
+  const node = await page.locator('.breadcrumb span').innerText()
+  const dialog = await settings(page)
+  await dialog.getByLabel(node + ' Tool Two 啟用', { exact: true }).check()
+  await dialog.getByLabel(node + ' Tool One 啟用', { exact: true }).uncheck()
+  await dialog.getByRole('button', { name: '儲存變更' }).click()
+  await expect(page.locator('.rev-deadlines')).toContainText('原有工作紀錄已保留')
+  await expect(page.locator('.rev-grid .rule-name')).toHaveCount(3)
+  await expect(page.locator('.work-heading, .work-cell, .work-filters')).toHaveCount(0)
+  await expect(field(page, '修改紀錄')).toBeVisible()
+})
 
 test('shows current configuration and validates new rows before saving', async ({ page }, info) => {
   await page.goto('./')

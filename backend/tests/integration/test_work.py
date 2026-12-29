@@ -60,6 +60,11 @@ def test_owner_positions_and_filtered_work(api):
     for work, count in ((first, 1), (second, 0)):
         filtered = api.get(base + "/changes?status=4&tool_id=" + work["tool_id"]).json()
         assert filtered["total"] == count
+    # A status on any visible tool should match, regardless of parameter order.
+    for ids, expected in [(["1", "2"], 1), (["2", "1"], 1), (["2", "3"], 0)]:
+        filtered = api.get(base + "/changes", params={"status": 4, "tool_id": ids}).json()
+        assert filtered["total"] == expected
+    assert api.get(base + "/changes?tool_id=invalid&tool_id=1").status_code == 422
     target = json.dumps(dict(node_id=4, project_name="Single", deadlines={"1": "2027-01-01"}))
     other = upload(api, dict(target=target, filename="sample.CPreport"))
     path = "revisions/" + other["revision_id"]

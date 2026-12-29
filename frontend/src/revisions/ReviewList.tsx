@@ -2,7 +2,6 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   ChevronLeft,
   ChevronRight,
-  Download,
   FileDiff,
   FileText,
   ListFilter,
@@ -14,15 +13,18 @@ import { ChangeTag, changeLabels, changeTypes } from '../diff/ChangeTag'
 import { DescriptionDiff } from '../diff/DescriptionDiff'
 import { EditContext, type Guard } from './work/useField'
 import { EditStatus } from './work/Feedback'
-import { WorkCell, WorkHeading } from './work/WorkCell'
+import { WorkCell } from './work/WorkCell'
+import { WorkTable } from './work/WorkTable'
 import { RuleActions } from './work/RuleActions'
 import './work/work.css'
 import { ReportPaths } from './ReportPaths'
+import { ReportFileButton } from './ReportPreview'
 import {
   useLoad,
   states,
   label,
   type Summary,
+  type Tool,
   type Changes,
   type Change,
   type Detail,
@@ -65,12 +67,20 @@ function Description({ rid, row, close }: { rid: string; row: Change; close: () 
   )
 }
 
-function Rows({ summary, guard }: { summary: Summary; guard: Guard }) {
+function Rows({
+  summary,
+  visibleTools,
+  guard,
+}: {
+  summary: Summary
+  visibleTools: Tool[]
+  guard: Guard
+}) {
   const rid = summary.id
   const readOnly = summary.archived
   const [tool, setTool] = useState('')
   const [status, setStatus] = useState('')
-  const tools = summary.tools.filter((t) => !tool || t.id === tool)
+  const tools = visibleTools.filter((t) => !tool || t.id === tool)
   const [refresh, setRefresh] = useState(0)
   const grid = useRef<HTMLDivElement>(null)
   const scroll = useRef<{ top: number; left: number }>()
@@ -93,7 +103,10 @@ function Rows({ summary, guard }: { summary: Summary; guard: Guard }) {
   const [selected, select] = useState<Change>()
   const params = new URLSearchParams({ offset: String(offset), limit: '50', q: search })
   if (kind) params.set('change_type', kind)
-  if (tool) params.set('tool_id', tool)
+  // Scope status matching before pagination, including the "all visible tools" case.
+  if (tool || (status && tools.length < summary.tools.length)) {
+    for (const t of tools) params.append('tool_id', t.id)
+  }
   if (status) params.set('status', status)
   const { data, error } = useLoad<Changes>('revisions/' + rid + '/changes?' + params, refresh)
 
@@ -140,43 +153,45 @@ function Rows({ summary, guard }: { summary: Summary; guard: Guard }) {
             </button>
           ))}
         </div>
-        <div className="work-filters">
-          <ListFilter />
-          {summary.tools.length > 1 && (
+        {visibleTools.length > 0 && (
+          <div className="work-filters">
+            <ListFilter />
+            {visibleTools.length > 1 && (
+              <select
+                aria-label="篩選 EDA 工具"
+                disabled={blocked}
+                value={tool}
+                onChange={(e) => {
+                  setTool(e.target.value)
+                  setOffset(0)
+                }}
+              >
+                <option value="">全部工具</option>
+                {visibleTools.map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {t.name}
+                  </option>
+                ))}
+              </select>
+            )}
             <select
-              aria-label="篩選 EDA 工具"
+              aria-label="篩選 Owner 狀態"
               disabled={blocked}
-              value={tool}
+              value={status}
               onChange={(e) => {
-                setTool(e.target.value)
+                setStatus(e.target.value)
                 setOffset(0)
               }}
             >
-              <option value="">全部工具</option>
-              {summary.tools.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.name}
+              <option value="">全部狀態</option>
+              {states.map((s, i) => (
+                <option key={s} value={i}>
+                  {s}
                 </option>
               ))}
             </select>
-          )}
-          <select
-            aria-label="篩選 Owner 狀態"
-            disabled={blocked}
-            value={status}
-            onChange={(e) => {
-              setStatus(e.target.value)
-              setOffset(0)
-            }}
-          >
-            <option value="">全部狀態</option>
-            {states.map((s, i) => (
-              <option key={s} value={i}>
-                {s}
-              </option>
-            ))}
-          </select>
-        </div>
+          </div>
+        )}
         <div className="search">
           <Search />
           <input
@@ -193,17 +208,7 @@ function Rows({ summary, guard }: { summary: Summary; guard: Guard }) {
         </div>
       </div>
       <div className="rev-grid" ref={grid}>
-        <table style={{ minWidth: 298 + 312 * tools.length }}>
-          <thead>
-            <tr>
-              <th>Rule Name</th>
-              <th>Type</th>
-              {tools.map((t) => (
-                <WorkHeading key={t.id} tool={t} />
-              ))}
-              <th scope="col">紀錄</th>
-            </tr>
-          </thead>
+        <WorkTable tools={tools}>
           <tbody>
             {data?.items.map((row) => (
               <tr key={row.id}>
@@ -238,7 +243,7 @@ function Rows({ summary, guard }: { summary: Summary; guard: Guard }) {
               </tr>
             ))}
           </tbody>
-        </table>
+        </WorkTable>
         {error ? (
           <div role="alert">{error}</div>
         ) : !data ? (
@@ -279,30 +284,33 @@ function Rows({ summary, guard }: { summary: Summary; guard: Guard }) {
   )
 }
 
-export function ReviewList({ rid, guard }: { rid: string; guard: Guard }) {
+export function ReviewList({
+  rid,
+  nodeTools,
+  guard,
+}: {
+  rid: string
+  nodeTools: Tool[]
+  guard: Guard
+}) {
   const { data, error } = useLoad<Summary>('revisions/' + rid)
   if (!data) return <div className="empty">{error || '載入版本中…'}</div>
+  // Keep the full import snapshot for history, even when a tool is disabled.
+  const enabled = new Set(nodeTools.map((t) => t.id))
+  const visibleTools = data.tools.filter((t) => enabled.has(t.id))
   return (
     <div className="rev-report">
       <div className="rev-top">
         <h2 title={label(data)}>{label(data)}</h2>
         {data.source === 'legacy' && <small>Legacy</small>}
-        {data.files.map((f) => (
-          <a
-            key={f.id}
-            href={'./api/v1/revisions/' + rid + '/files/' + f.id}
-            title={f.name}
-            download
-          >
-            <Download />
-            <span>{f.name}</span>
-          </a>
+        {data.files.map((file) => (
+          <ReportFileButton key={file.id} rid={rid} file={file} />
         ))}
       </div>
       <div className="rev-deadlines">
         <CalendarDays />
-        到期日{' '}
-        {data.tools.map((t) => (
+        {visibleTools.length ? '到期日' : '此版本的工具目前皆未啟用，原有工作紀錄已保留。'}
+        {visibleTools.map((t) => (
           <span key={t.id}>
             {t.name} {t.due_on || '未設定'}
           </span>
@@ -317,7 +325,7 @@ export function ReviewList({ rid, guard }: { rid: string; guard: Guard }) {
       {data.state === 'incomplete' && !data.warnings.length && (
         <div className="warning">此版本的來源或筆數有缺漏，請核對遷移報告。</div>
       )}
-      <Rows summary={data} guard={guard} />
+      <Rows summary={data} visibleTools={visibleTools} guard={guard} />
     </div>
   )
 }

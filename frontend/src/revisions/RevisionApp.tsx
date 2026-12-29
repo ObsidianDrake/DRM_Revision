@@ -33,7 +33,7 @@ export function RevisionApp() {
   const [settings, showSettings] = useState(false)
   const [notice, setNotice] = useState('')
   const [upload, setUpload] = useState<{ initialNode: string; initialProject?: string }>()
-  const catalog = useLoad<Catalog>('nodes', refresh)
+  const catalog = useLoad<Catalog>('nodes', `${pid}:${refresh}`)
   const tree = catalog.data
   const needsSetup = tree && !tree.nodes.some((n) => n.enabled && n.tools.length)
   const project = useLoad<Versions>(pid ? 'projects/' + pid + '/revisions' : '', refresh)
@@ -175,7 +175,7 @@ export function RevisionApp() {
               匯入 CPreport / JSON
             </button>
           </div>
-        ) : !versions ? (
+        ) : !versions || !tree ? (
           <div className="empty">載入中…</div>
         ) : (
           <>
@@ -199,8 +199,8 @@ export function RevisionApp() {
                 ))}
               </select>
             </div>
-            {current ? (
-              <ReviewList key={selected} rid={selected} guard={guard} />
+            {current && node ? (
+              <ReviewList key={selected} rid={selected} nodeTools={node.tools} guard={guard} />
             ) : (
               <div className="empty">
                 {rid ? '此專案找不到指定版本' : '請選擇要檢視的 Revision'}
