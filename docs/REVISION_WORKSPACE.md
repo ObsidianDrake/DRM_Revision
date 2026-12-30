@@ -1,6 +1,6 @@
 # DRM_Revision 改版工作區
 
-2026-12-29 · [計畫](PLAN.md) · [交接需求對照](HANDOFF_REVIEW.md) · [資料字典](DATABASE_SCHEMA.md) · [Legacy 對帳設計](MIGRATION.md)
+2026-12-30 · [計畫](PLAN.md) · [交接需求對照](HANDOFF_REVIEW.md) · [資料字典](DATABASE_SCHEMA.md) · [Legacy 對帳設計](MIGRATION.md)
 
 Step 2 建立新版資料庫及遷移演練。Step 3 建立 Revision、工作與稽核服務。Step 4 提供網頁和腳本共用的匯入流程。Step 5 在網頁接上分工具工作表、註記及單條 Rule 的修改紀錄。Step 6 提供逐欄即時儲存、組字處理與競寫保護。**尚無登入與權限控管，只供受控開發測試。請使用合成或去識別化文件。** 原檔會完整保存，檔內路徑也會保留。反向代理若記錄查詢字串，會記下檔名、Project 名稱或搜尋字。
 
@@ -96,7 +96,7 @@ make run CONFIG=config.yml
 
 開啟[第二次改版](../samples/DRM.Next.CPreport)，選擇一條 Modified 的 Rule。工作表依工具 ID 比對 Revision 快照與 Node 目前啟用的工具，僅顯示兩邊都有的欄位。若沒有符合的工具，仍可檢視 Rule、註記及修改紀錄。歷史紀錄中的工具名稱依匯入時的快照顯示。
 
-每個可見的 EDA 工具使用一欄，Owner、Status、QA 和 Review 的表頭與輸入區共用同一套排版。桌面工作表的「紀錄」欄固定在最右側，寬度為 72 px。工具預設均分可用空間，最右側工具延伸到「紀錄」欄前。各欄的輸入區最寬 600 px。若空間不足以容納所有工具，可在表格內水平捲動。
+每個可見的 EDA 工具使用一欄，Owner、Status、QA 和 Review 的表頭與輸入區共用同一套排版。桌面工作表右側固定顯示 Note 和修改紀錄按鈕，依可用空間合計占 116～240 px。工具預設均分其餘空間，最右側工具延伸到 Note 前。各欄的輸入區最寬 600 px。若空間不足以容納所有工具，可在表格內水平捲動。
 
 變更視窗大小、調整側欄或切換工具篩選時會重新計算上限。瀏覽器以工具 ID 記住手動設定的欄寬，空間恢復後沿用原先的偏好。若瀏覽器封鎖本機儲存，仍可在目前工作表調整。
 
@@ -110,14 +110,14 @@ make run CONFIG=config.yml
 | 2nd Owner | 「待確認」與「不需要」分開記錄。可把「不需要」改為「需要」，建立後保留位置及既有紀錄。未開放 2nd 的工具隱藏該列。 |
 | Review | 兩位 Owner 各有 QA，每個工具只有一個 Review。QA 與 Review 目前可各自勾選，改判不自動清除。正式限制、完成率及 Reviewer 指派尚待使用者確認。 |
 | 篩選 | EDA 工具選單切換要顯示的欄位。狀態選單比對所選工具的任一 Owner，選「全部工具」時只比對工作表目前顯示的工具。與名稱及 Type 篩選同時生效。Type 數字仍顯示整版各類異動筆數。 |
-| 註記 | 每條異動共用一組 Comment 與 Note，兩者各有版號。可輸入多行或清空，變更立即排入儲存。關閉視窗會等兩欄都寫入完成。失敗時保留視窗及草稿。原文視窗也會顯示已寫入的非空註記。 |
+| Note | 每條異動的 Note 直接顯示在工作表，保留換行並依欄寬折行。清單最多顯示前 200 字、10 行。點選文字或「新增 Note」可讀取最新全文，編輯多行或清空。關閉視窗時會等儲存完成，失敗時保留草稿。舊版及 Legacy 的 Note 可直接讀取。[升級至 rev_0004](DEPLOYMENT.md#既有資料庫升級) 會移除 Comment，保留 Note 及版號。 |
 | 修改紀錄 | 點時鐘圖示。系統依異動 ID 查詢，每頁 20 筆，最新在前，顯示工具、位置、欄位、前後值、時間、來源與版本。同版同名 Rule 各自查詢。時間依瀏覽器本機時區顯示。 |
 | 未完成的變更 | 工作表下方顯示組字中、儲存中、儲存失敗或編輯衝突。仍有未完成的變更時，系統阻擋切換 Project、Revision、分頁及篩選條件。重新整理或離頁會請瀏覽器提示確認。 |
 | 競寫與失敗 | 開兩個分頁修改同一個 Owner。較晚提交的一方可核對資料庫值和自己的輸入，再採用資料庫版本或以最新欄位版號重送。若再有更新，仍會檢查版號。連線失敗時保留草稿，可重試或捨棄。 |
 
 ### 即時儲存
 
-- **送出時機**　Owner、Comment 和 Note 的有效變更立即進入[各欄位的佇列](../frontend/src/revisions/work/fieldQueue.ts)。輸入法組字期間只改畫面，確認後送出一次，取消組字且內容未改變時不寫入。Owner 比照 API 去除首尾空白，保留姓名內部空格。註記保留空白與換行。
+- **送出時機**　Owner 和 Note 的有效變更立即進入[各欄位的佇列](../frontend/src/revisions/work/fieldQueue.ts)。輸入法組字期間只改畫面，確認後送出一次，取消組字且內容未改變時不寫入。Owner 比照 API 去除首尾空白，保留姓名內部空格。註記保留空白與換行。
 - **寫入順序**　連打 `A`、`AB`、`ABC` 會依序寫入三次，分別留下稽核。每次取用上一次回應的版號，回應不會把輸入框改回舊值。Status、QA、Review 也各有佇列，彼此可並行。建立 2nd 時暫停該選項，其他欄位的工作完成後才重讀位置。
 - **斷線或寫入失敗**　請保留分頁，恢復後按「重試」以原版號從失敗處繼續。若先前請求已提交但回應遺失，重試會進入衝突處理。按「捨棄變更」會放棄尚未確認的本機草稿，無法撤銷伺服器已完成的交易。
 - **編輯衝突**　只暫停該欄，可繼續修改草稿。「採用資料庫版本」載入伺服器回報的值及版號。「重新送出我的值」只送出眼前比對的最新草稿，捨棄先前排隊的中間值。若又有人先寫入，系統再次顯示雙方內容，等待選擇。
@@ -160,10 +160,10 @@ python3.9 scripts/import_revision.py samples/DRM.Next.CPreport --base http://127
 | GET `/projects/{id}/revisions` | 目前版本與完整版本清單 |
 | GET `/revisions/{rid}`、GET `/revisions/{rid}/files/{fid}` | 版本摘要、工具快照、期限、警告與原檔下載 |
 | GET `/revisions/{rid}/files/{fid}/preview` | `row` 依顯示列讀取，`line` 依原始行號讀取，皆從 1 開始。回傳 `rows`、`first_row`、`first_line`、`total_rows`、`total_lines`。每批最多 2,048 列或 64 KiB。舊版 `offset` 以位元組定位，預設 0，仍回傳 `text`、`next_offset`。三種參數擇一使用。 |
-| GET `/revisions/{rid}/changes` | offset、limit（1～200）、q、change_type、tool_id、status 依需求篩選。可重複指定 `tool_id`，任一指定工具符合狀態就計入，分頁前先過濾。回傳的 work 保留完整歷史關聯。 |
+| GET `/revisions/{rid}/changes` | offset、limit（1～200）、q、change_type、tool_id、status 依需求篩選。可重複指定 `tool_id`，任一指定工具符合狀態就計入，分頁前先過濾。回傳的 work 保留完整歷史關聯。每列的 `note_preview` 僅含整條 Rule 共用的 Note，無內容時為空字串，超過 200 字時在前 200 字後加上「…」。`has_annotation` 表示該 Rule 或其欄位有非空的 Note。 |
 | GET `/revisions/{rid}/changes/{cid}` | Old、New、來源位置、註記和各工具工作 |
 | PATCH `/revisions/{rid}/work/{wid}` | 欄位、版本與新值，依下方規則指定位置 |
-| PATCH `/revisions/{rid}/changes/{cid}/comment` 或 `/note` | body 與 version。初次版號 0，清空用空字串 |
+| PATCH `/revisions/{rid}/changes/{cid}/note` | body 與 version。初次版號 0，清空用空字串 |
 | GET `/revisions/{rid}/history` | 依事件 ID 倒序，可帶 before、limit。指定 change_id 只取該版的單條異動，跨版或不存在回傳 404 |
 
 target 範例如下。Node、node_version 與工具 ID 請依實際查詢結果填寫。新建時用 project_name，追加時替換成 project_id。每個已啟用工具都需指定日期。
@@ -184,7 +184,7 @@ target 範例如下。Node、node_version 與工具 ID 請依實際查詢結果�
 
 | 目錄 | 分工 |
 | --- | --- |
-| [database](../backend/app/database/) 與 [migrations](../backend/migrations/) | 27 張應用表、分塊儲存與 rev_0003 預覽索引、revision_schema_version 結構檢查與建庫鎖 |
+| [database](../backend/app/database/) 與 [migrations](../backend/migrations/) | 27 張應用表、分塊儲存、預覽索引、rev_0004 的 Note 結構、revision_schema_version 結構檢查與建庫鎖 |
 | [runtime](../backend/app/runtime/) | CLI、動態埠、Traefik 註冊與服務啟動 |
 | [legacy](../backend/app/legacy/) | 靜態來源、欄位轉換、逐版交易、對帳、命令列 |
 | [revisions](../backend/app/revisions/) | 設定、匯入、清單與明細、工作編輯及稽核 |

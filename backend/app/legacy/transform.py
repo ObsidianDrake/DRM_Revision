@@ -152,9 +152,7 @@ def convert_rule(row, revision, tool, second_allowed, change, work, position, al
         )
     )
     if row["note"] is not None:
-        batches["annotations"].append(
-            dict(change_id=change, target_key="change", annotation_kind="note", body=row["note"])
-        )
+        batches["annotations"].append(dict(change_id=change, target_key="change", body=row["note"]))
     if not row["review"] and label(row["reviewer"]):
         issues.append("unsigned_reviewer")
     if row["review"] and row["done"] != 1:

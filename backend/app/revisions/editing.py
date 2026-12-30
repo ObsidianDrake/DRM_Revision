@@ -126,7 +126,7 @@ def edit(db, rid, work_id, data, *, source="api"):
     return dict(value=value, version=version + 1)
 
 
-def annotate(db, rid, cid, kind, data, *, source="api"):
+def annotate(db, rid, cid, data, *, source="api"):
     with db.begin():
         revision = get_revision(db, rid, True)
         if not db.scalar(
@@ -138,21 +138,21 @@ def annotate(db, rid, cid, kind, data, *, source="api"):
         # The change row already serializes writers. Take the first consistent
         # read after that lock. FOR UPDATE on a missing annotation would lock
         # a gap shared by unrelated first inserts.
-        entry = db.get(m.Annotation, (cid, "change", kind))
+        entry = db.get(m.Annotation, (cid, "change"))
         old, version = (entry.body, entry.version) if entry else (None, 0)
         if data.version != version:
             conflict(old, version)
         if old == data.body:
             return dict(value=old, version=version)
         if not entry:
-            entry = m.Annotation(change_id=cid, target_key="change", annotation_kind=kind)
+            entry = m.Annotation(change_id=cid, target_key="change")
             db.add(entry)
         entry.body = data.body
         entry.version = version + 1
         audit(
             db,
             f"change/{cid}",
-            kind,
+            "note",
             old,
             data.body,
             version + 1,

@@ -126,12 +126,10 @@ class Annotation(Base):
     __tablename__ = "annotations"
     change_id = Column(ID, primary_key=True, autoincrement=False)
     target_key = Column(String(128), primary_key=True)
-    annotation_kind = Column(String(8), primary_key=True)
     body = Column(DOCUMENT, nullable=False)
     version = Column(ID, nullable=False, server_default=text("1"))
     __table_args__ = (
         ForeignKeyConstraint(["change_id"], ["rule_changes.id"], name="fk_annotation_change"),
-        CheckConstraint("annotation_kind IN ('note','comment')"),
         OPTIONS,
     )
 

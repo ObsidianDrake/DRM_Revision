@@ -13,7 +13,6 @@ export const fields: Record<string, string> = {
   review: 'Review',
   second_state: '2nd Owner',
   second: '2nd Owner',
-  comment: 'Comment',
   note: 'Note',
 }
 export function display(field: string, value: unknown) {

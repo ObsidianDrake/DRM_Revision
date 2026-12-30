@@ -6,7 +6,7 @@
 
 **一條異動只存一份原文，每個工具各自判定與 Review。** 例如 Alpha 的 Rule A 可能要做四份 Owner 判定，但只有兩份 Review。打開前一次 Revision，仍會看到當次的原文、工具、期限和判定。〔OK-10、OK-12～OK-17、R1～R7〕
 
-本次從空白 Schema 設計。公司使用中的 Legacy 是需要完整對照的資料來源。實作由 [Alembic rev_0001](../backend/migrations/versions/rev_0001.py) 起始。既有 Revision 工作區可執行 `make migrate` 更新至 [rev_0003](../backend/migrations/versions/rev_0003.py)。框架預覽資料庫不納入遷移。〔2026-12-22 專案指示、OK-01、OK-03、OK-63〕
+本次從空白 Schema 設計。公司使用中的 Legacy 是需要完整對照的資料來源。實作由 [Alembic rev_0001](../backend/migrations/versions/rev_0001.py) 起始。既有 Revision 工作區可執行 `make migrate` 更新至 [rev_0004](../backend/migrations/versions/rev_0004.py)。框架預覽資料庫不納入遷移。〔2026-12-22 專案指示、OK-01、OK-03、OK-63〕
 
 ## 1. 核心關係
 
@@ -43,7 +43,7 @@ erDiagram
 | 對照窗格 | 本次異動的一側原文 | `(change_id, side_code)`，每側至多一筆。 |
 | 工具工作與 Review | 這一條異動在一種工具的一次工作 | `tool_work.id` 唯一對應 `(change_id, tool_id)`。Review 直接放這一列。 |
 | Owner、判定與 QA | 工具工作中的一個 Owner 位置 | `(work_id, owner_no)`，只允許 1 或 2。指派換人仍可追查原位置。 |
-| Comment、Note | 一條異動或其指定欄位的文字 | `(change_id, target_key, annotation_kind)`。逐項獨立儲存。 |
+| Note | 一條異動或其指定欄位的文字 | `(change_id, target_key)`。逐項獨立儲存。 |
 
 這些識別碼也用於 URL、草稿、版本衝突和稽核。切換 Project 或 Revision 時，尚未完成的請求仍帶原識別碼。伺服器逐層驗證歸屬。清單排序、篩選及同名 Rule 都不會改變寫入目標。〔設計提案，R6、R20、C6〕
 

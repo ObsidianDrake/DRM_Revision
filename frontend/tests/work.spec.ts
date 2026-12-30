@@ -1,11 +1,22 @@
 import { readFileSync } from 'node:fs'
-import { test, expect } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
 import { field, project, saved } from './work-fixture'
+
+async function changePath(page: Page, rid: string, rule = 'M3.L.0.T') {
+  const path = './api/v1/revisions/' + rid + '/changes'
+  const { items } = await (await page.request.get(path + '?q=' + rule)).json()
+  return path + '/' + items[0].id
+}
 
 test('two tools use independent owner positions, status, QA and review with filterable history', async ({
   page,
 }, info) => {
-  await project(page)
+  const { revision_id } = await project(page)
+  const change = await changePath(page, revision_id, 'PAD.14.2')
+  const body = '已與 Owner 確認，下一版更新後再跑一次 QA。'
+  expect(
+    (await page.request.patch(change + '/note', { data: { version: 0, body } })).ok(),
+  ).toBeTruthy()
   const name = field(page, 'Tool One 1st Owner')
   const status = field(page, 'Tool One 1st Status')
   await name.fill('  測試者  ')
@@ -43,6 +54,7 @@ test('two tools use independent owner positions, status, QA and review with filt
   expect(
     await page.locator('.rev-grid').evaluate((el) => el.scrollWidth === el.clientWidth),
   ).toBeTruthy()
+  await expect(page.locator('.rule-note').getByText(body)).toBeVisible()
   await page.screenshot({ path: info.outputPath('work.png') })
   await field(page, '修改紀錄').click()
   const dialog = page.getByRole('dialog')
@@ -61,39 +73,115 @@ test('two tools use independent owner positions, status, QA and review with filt
   await expect(page.getByText('沒有符合的 Rule')).toBeVisible()
 })
 
-test('annotations persist through dismissal, reopen with their latest versions and clear', async ({
+test('the grid shows saved notes immediately and supports clearing and rewriting', async ({
   page,
 }) => {
   await project(page, { toolCount: 1 })
   await expect(page.locator('.owner-line input[type="checkbox"]')).toHaveCount(3)
   await expect(page.getByLabel(/2nd Owner/)).toHaveCount(0)
   await expect(page.getByLabel('篩選 EDA 工具')).toHaveCount(0)
-  const open = field(page, 'Comment 與 Note')
+  const open = field(page, 'Note')
+  await expect(open).toHaveText('新增 Note')
   await open.click()
   const dialog = page.getByRole('dialog')
-  const comment = dialog.getByLabel('Comment', { exact: true })
   const note = dialog.getByLabel('Note', { exact: true })
-  await comment.fill('中文\nEnglish')
+  await expect(dialog.getByRole('textbox')).toHaveCount(1)
   await note.fill('備註一\n備註二')
   await page.keyboard.press('Escape')
   await expect(dialog).toHaveCount(0)
-  await expect(open).toHaveClass(/annotated/)
+  await expect(open).toHaveText('備註一\n備註二')
+  await expect(open.locator('span')).toHaveCSS('white-space', 'pre-wrap')
   await open.click()
-  await expect(comment).toHaveValue('中文\nEnglish')
-  await expect(note).toHaveValue('備註一\n備註二')
-  await comment.clear()
-  await dialog.getByRole('button', { name: '返回工作表' }).click()
-  await expect(dialog).toHaveCount(0)
-  await page.reload()
-  await open.click()
-  await expect(comment).toHaveValue('')
   await expect(note).toHaveValue('備註一\n備註二')
   await note.clear()
   await page.mouse.click(1, 1)
   await expect(dialog).toHaveCount(0)
-  await expect(open).not.toHaveClass(/annotated/)
+  await expect(open).toHaveText('新增 Note')
+  await page.reload()
+  await expect(open).toHaveText('新增 Note')
+  await open.click()
+  await expect(note).toHaveValue('')
+  await note.fill('已確認')
+  await dialog.getByRole('button', { name: '返回工作表' }).click()
+  await expect(open).toHaveText('已確認')
   await field(page, '修改紀錄').click()
-  await expect(dialog.locator('article')).toHaveCount(4)
+  await expect(dialog.locator('article')).toHaveCount(3)
+})
+
+test('existing notes wrap in the pinned column without fetching per-rule details', async ({
+  page,
+}, info) => {
+  const { revision_id } = await project(page)
+  const path = await changePath(page, revision_id)
+  const body = '確認圖層名稱及間距值'.repeat(5)
+  expect(body).toHaveLength(50)
+  expect(
+    (await page.request.patch(path + '/note', { data: { version: 0, body } })).ok(),
+  ).toBeTruthy()
+  const details: string[] = []
+  page.on('request', (request) => {
+    if (/\/changes\/\d+$/.test(request.url())) details.push(request.url())
+  })
+  await page.reload()
+  const text = field(page, 'Note').locator('span')
+  await expect(text).toHaveText(body)
+  for (const width of [1280, 1366, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 900 })
+    await expect
+      .poll(() =>
+        text.evaluate(
+          (el) =>
+            el.scrollWidth <= el.clientWidth &&
+            el.scrollHeight <= el.clientHeight &&
+            el.clientHeight <= 7 * parseFloat(getComputedStyle(el).lineHeight) &&
+            el.getBoundingClientRect().right <= window.innerWidth,
+        ),
+      )
+      .toBeTruthy()
+    if (width === 1280 || width === 1440)
+      await page.screenshot({ path: info.outputPath('note-' + width + '.png') })
+    if (width === 1280) {
+      await field(page, '修改紀錄').click()
+      await expect(page.getByRole('dialog', { name: '修改紀錄' })).toContainText(body)
+      await page.keyboard.press('Escape')
+    }
+  }
+  await page.getByLabel('篩選 EDA 工具').selectOption({ label: 'Tool Two' })
+  await expect(page.locator('.work-heading')).toHaveCount(1)
+  await expect(text).toHaveText(body)
+  expect(details).toEqual([])
+})
+
+test('comments stay out of the UI and a shortened note opens at its full current value', async ({
+  page,
+}) => {
+  const { revision_id } = await project(page)
+  const path = await changePath(page, revision_id)
+  const body = '既有內容'.repeat(75) + '\n最後一行'
+  const open = field(page, 'Note')
+  const dialog = page.getByRole('dialog')
+  expect(
+    (await page.request.patch(path + '/note', { data: { version: 0, body } })).ok(),
+  ).toBeTruthy()
+  await page.reload()
+  await expect(open).toHaveText(body.slice(0, 200) + '…')
+  await open.click()
+  const note = dialog.getByRole('textbox', { name: 'Note' })
+  await expect(note).toHaveValue(body)
+  await expect(dialog.getByLabel(/Comment/)).toHaveCount(0)
+  const edited = '更新' + body + '！'
+  await note.fill(edited)
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await expect(open).toHaveText(edited.slice(0, 200) + '…')
+  const { annotations } = await (await page.request.get(path)).json()
+  expect(annotations).toHaveLength(1)
+  expect(annotations).toContainEqual({
+    kind: 'note',
+    target: 'change',
+    version: 2,
+    body: edited,
+  })
 })
 
 test('version conflict retains both values until the editor chooses a resolution', async ({
@@ -129,7 +217,7 @@ test('version conflict retains both values until the editor chooses a resolution
 
 test('failed PATCH keeps the note draft, blocks dismissal and can be retried', async ({ page }) => {
   await project(page)
-  await field(page, 'Comment 與 Note').click()
+  await field(page, 'Note').click()
   const dialog = page.getByRole('dialog')
   await page.route(
     '**/changes/*/note',
@@ -149,7 +237,7 @@ test('failed PATCH keeps the note draft, blocks dismissal and can be retried', a
   await saved(page)
   await page.keyboard.press('Escape')
   await page.reload()
-  await field(page, 'Comment 與 Note').click()
+  await field(page, 'Note').click()
   await expect(note).toHaveValue('retain this')
 })
 
@@ -169,7 +257,7 @@ test('legacy source keeps the badge and allows editing work and notes', async ({
   await field(page, 'Tool One 1st QA').check()
   await field(page, 'Tool One Review').check()
   await saved(page)
-  const open = field(page, 'Comment 與 Note')
+  const open = field(page, 'Note')
   await open.click()
   const note = page.getByRole('dialog').getByLabel('Note', { exact: true })
   await note.fill('Updated')
@@ -180,12 +268,18 @@ test('legacy source keeps the badge and allows editing work and notes', async ({
   await expect(field(page, 'Tool One 1st Status')).toHaveValue('1')
   await expect(field(page, 'Tool One 1st QA')).toBeChecked()
   await expect(field(page, 'Tool One Review')).toBeChecked()
+  await expect(open).toHaveText('Updated')
   await open.click()
   await expect(note).toHaveValue('Updated')
 })
 
 test('narrow screens and read-only snapshots', async ({ page }, info) => {
   const { revision_id } = await project(page)
+  const path = await changePath(page, revision_id)
+  const body = '既有唯讀註記'
+  expect(
+    (await page.request.patch(path + '/note', { data: { version: 0, body } })).ok(),
+  ).toBeTruthy()
   await page.setViewportSize({ width: 390, height: 860 })
   await page.route('**/api/v1/revisions/' + revision_id, async (route) => {
     const response = await route.fetch()
@@ -200,8 +294,9 @@ test('narrow screens and read-only snapshots', async ({ page }, info) => {
     await page.locator('.rev-grid').evaluate((el) => el.scrollWidth === el.clientWidth),
   ).toBeTruthy()
   await page.screenshot({ path: info.outputPath('mobile.png') })
-  await field(page, 'Comment 與 Note').click()
-  await expect(page.getByRole('dialog').getByLabel('Comment', { exact: true })).not.toBeEditable()
+  await expect(field(page, 'Note')).toHaveText(body)
+  await field(page, 'Note').click()
+  await expect(page.getByRole('dialog').getByLabel('Note', { exact: true })).not.toBeEditable()
 })
 
 test('a pending write blocks navigation and a later revision keeps its own work', async ({

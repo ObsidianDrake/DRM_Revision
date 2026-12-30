@@ -5,7 +5,8 @@ const minimum = 320
 const maximum = 600
 const initial = 360
 const typeWidth = 88
-const actionsWidth = 72
+const minimumRule = 128
+const minimumActions = 116
 const preference = 'DRM_Revision.work.width.'
 
 function savedWidth(id: string) {
@@ -26,14 +27,22 @@ function columnLayout(
   widths: Record<string, number | undefined>,
   available: number,
 ) {
+  // Let Note wrap before making the tools scroll. Keep some room for the
+  // dividers when possible. Once scrolling is necessary, give Note its usual width.
+  const spare = available - minimumRule - typeWidth - tools.length * minimum
+  const preferredActions = Math.min(240, Math.max(minimumActions, Math.round(available * 0.2)))
+  const actionsWidth =
+    spare < minimumActions
+      ? preferredActions
+      : Math.min(preferredActions, Math.max(minimumActions, spare - 8))
   const room = available - typeWidth - actionsWidth
   const ruleWidth = Math.max(
-    128,
+    minimumRule,
     Math.min(320, Math.round(available * 0.18), room - tools.length * initial),
   )
   // Keep space for editing when the tools cannot fit even at their minimum width.
   const space = room - ruleWidth
-  const budget = space <= tools.length * minimum ? tools.length * initial : space
+  const budget = space < tools.length * minimum ? tools.length * initial : space
   const minWidth = ruleWidth + typeWidth + budget + actionsWidth
   let remaining = budget
   const columns = tools.map((tool, index) => {
@@ -45,7 +54,7 @@ function columnLayout(
     remaining -= width
     return { tool, width, limit }
   })
-  return { ruleWidth, columns, minWidth }
+  return { ruleWidth, columns, minWidth, actionsWidth }
 }
 
 type HeadingProps = {
@@ -152,7 +161,7 @@ export function WorkTable({ tools, children }: Props) {
     }
   }
 
-  const { ruleWidth, columns, minWidth } = columnLayout(
+  const { ruleWidth, columns, minWidth, actionsWidth } = columnLayout(
     tools,
     preview ? { ...widths, [preview.id]: preview.width } : widths,
     available,
@@ -181,7 +190,12 @@ export function WorkTable({ tools, children }: Props) {
               commit={(size) => commit(tool.id, size)}
             />
           ))}
-          <th scope="col">紀錄</th>
+          <th scope="col" className="rule-actions-heading">
+            <div>
+              <span>Note</span>
+              <span>紀錄</span>
+            </div>
+          </th>
         </tr>
       </thead>
       {children}

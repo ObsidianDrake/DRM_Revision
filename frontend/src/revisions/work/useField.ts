@@ -50,7 +50,7 @@ export const EditContext = createContext<{
 type Target =
   | { work: string; field: 'owner' | 'status' | 'qa'; position: 1 | 2 }
   | { work: string; field: 'review' | 'second' }
-  | { change: string; field: 'comment' | 'note' }
+  | { change: string; field: 'note' }
 type Value = number | boolean | string | null
 
 async function patch<T extends Value>(rid: string, target: Target, value: T, version: number) {
@@ -116,7 +116,7 @@ export function useField<T extends Value>(target: Target, initial: T, version: n
 type TextControl = HTMLInputElement | HTMLTextAreaElement
 type TextTarget =
   | { work: string; field: 'owner'; position: 1 | 2 }
-  | { change: string; field: 'comment' | 'note' }
+  | { change: string; field: 'note' }
 
 export function useTextField(target: TextTarget, initial: string | null, version: number) {
   const { queue, setValue, value, issue } = useField(target, initial, version)

@@ -106,16 +106,15 @@ def edit_source(request: Request):
     return "web" if request.headers.get("X-DRM-Client") == "web" else "api"
 
 
-@router.patch("/revisions/{revision_id}/changes/{change_id}/{kind}")
+@router.patch("/revisions/{revision_id}/changes/{change_id}/note")
 def annotate(
     request: Request,
     revision_id: int,
     change_id: int,
-    kind: Literal["comment", "note"],
     data: editing.Note,
     db: Session = Depends(session),
 ):
-    return editing.annotate(db, revision_id, change_id, kind, data, source=edit_source(request))
+    return editing.annotate(db, revision_id, change_id, data, source=edit_source(request))
 
 
 @router.get("/revisions/{revision_id}/history")

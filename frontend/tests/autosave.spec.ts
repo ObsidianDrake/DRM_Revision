@@ -101,7 +101,7 @@ test('Chrome IME composition sends only confirmed owner and multiline note text'
   await saved(page)
   await expect(owner(page)).toHaveValue('中')
   expect(payloads).toHaveLength(1)
-  await field(page, 'Comment 與 Note').click()
+  await field(page, 'Note').click()
   const note = page.getByRole('dialog').getByLabel('Note', { exact: true })
   await note.fill('First line\n')
   await saved(page)
@@ -246,7 +246,7 @@ test('closing notes waits for every outstanding change and the browser warns bef
   page,
 }) => {
   const { revision_id } = await project(page)
-  await field(page, 'Comment 與 Note').click()
+  await field(page, 'Note').click()
   const dialog = page.getByRole('dialog')
   const note = dialog.getByLabel('Note', { exact: true })
   const hold = Promise.withResolvers<void>()

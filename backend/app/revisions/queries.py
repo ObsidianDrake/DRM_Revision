@@ -3,12 +3,14 @@
 import json
 from collections import defaultdict
 
-from sqlalchemy import func, select
+from sqlalchemy import case, func, select
 
 from app.core.errors import Problem
 from app.database import models as m
 
 from .catalog import get_project, get_revision
+
+NOTE_PREVIEW_CHARS = 200
 
 
 def summary(rev):
@@ -143,13 +145,18 @@ def page(db, rid, offset, limit, q, change_type, tool_ids, status):
     ).all()
     ids = [r.id for r in results]
     work = work_rows(db, ids)
-    notes = set(
-        db.scalars(
-            select(m.Annotation.change_id).where(
-                m.Annotation.change_id.in_(ids), m.Annotation.body != ""
-            )
-        )
-    )
+    # Keep the original presence flag for API clients. Only the shared rule note
+    # belongs in the grid, and a long legacy note must not inflate the whole page.
+    a = m.Annotation
+    preview = case((a.target_key == "change", func.substr(a.body, 1, NOTE_PREVIEW_CHARS + 1)))
+    annotated = set()
+    notes = {}
+    for cid, body in db.execute(
+        select(a.change_id, preview).where(a.change_id.in_(ids), a.body != "")
+    ):
+        annotated.add(cid)
+        if body is not None:
+            notes[cid] = body[:NOTE_PREVIEW_CHARS] + ("…" if len(body) > NOTE_PREVIEW_CHARS else "")
     return dict(
         total=total,
         offset=offset,
@@ -160,7 +167,8 @@ def page(db, rid, offset, limit, q, change_type, tool_ids, status):
                 kind=r.item_kind,
                 change=r.change_type,
                 implicit=r.is_implicit,
-                has_annotation=r.id in notes,
+                has_annotation=r.id in annotated,
+                note_preview=notes.get(r.id, ""),
                 work=work[r.id],
             )
             for r in results
@@ -199,7 +207,7 @@ def change(db, rid, cid):
         },
         work=work_rows(db, [cid])[cid],
         annotations=[
-            dict(target=n.target_key, kind=n.annotation_kind, body=n.body, version=n.version)
+            dict(target=n.target_key, kind="note", body=n.body, version=n.version)
             for n in annotations
         ],
     )

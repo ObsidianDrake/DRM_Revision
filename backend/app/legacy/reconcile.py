@@ -5,7 +5,7 @@ import json
 from collections import Counter, defaultdict
 from itertools import zip_longest
 
-from sqlalchemy import func, select, text
+from sqlalchemy import func, literal, select, text
 
 from app.database import models as m
 from app.database.files import read_file
@@ -37,7 +37,7 @@ LEFT JOIN owner_work a ON a.work_id=w.id AND a.owner_no=1
 LEFT JOIN owner_work b ON b.work_id=w.id AND b.owner_no=2
 LEFT JOIN change_sides o ON o.change_id=c.id AND o.side_code='old'
 LEFT JOIN change_sides s ON s.change_id=c.id AND s.side_code='new'
-LEFT JOIN annotations n ON n.change_id=c.id AND n.target_key='change' AND n.annotation_kind='note'
+LEFT JOIN annotations n ON n.change_id=c.id AND n.target_key='change'
 WHERE l.run_id=:run AND l.source_table='rule' ORDER BY l.source_id"""
 
 
@@ -54,14 +54,15 @@ def fingerprint(conn):
             # Preserve fingerprints of pre-chunk snapshots.
             continue
         digest.update(table.name.encode())
-        query = (
-            select(table)
-            .order_by(*table.primary_key.columns)
-            .execution_options(
-                yield_per=1
-                if table in (m.RevisionFileChunk.__table__, m.RevisionFile.__table__)
-                else 500
-            )
+        query = select(table)
+        if table is m.Annotation.__table__:
+            # Keep the pre-rev_0004 tuple layout for accepted and resumable Legacy runs.
+            a = table.c
+            query = select(a.change_id, a.target_key, literal("note"), a.body, a.version)
+        query = query.order_by(*table.primary_key.columns).execution_options(
+            yield_per=1
+            if table in (m.RevisionFileChunk.__table__, m.RevisionFile.__table__)
+            else 500
         )
         with conn.execute(query) as rows:
             for row in rows:

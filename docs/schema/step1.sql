@@ -256,12 +256,10 @@ CREATE TABLE owner_work (
 CREATE TABLE annotations (
     change_id BIGINT NOT NULL,
     target_key VARCHAR(128) NOT NULL,
-    annotation_kind VARCHAR(8) NOT NULL,
     body LONGTEXT NOT NULL,
     version BIGINT NOT NULL DEFAULT 1,
-    PRIMARY KEY (change_id, target_key, annotation_kind),
-    CONSTRAINT fk_annotation_change FOREIGN KEY (change_id) REFERENCES rule_changes (id),
-    CHECK (annotation_kind IN ('note','comment'))
+    PRIMARY KEY (change_id, target_key),
+    CONSTRAINT fk_annotation_change FOREIGN KEY (change_id) REFERENCES rule_changes (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 
 CREATE TABLE rule_categories (

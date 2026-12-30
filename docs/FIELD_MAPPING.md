@@ -58,7 +58,7 @@
 | `rule.review` | `tool_work.reviewed` | 0 或 1 原樣保留，`reviewed_at` 留空。只有一份 Review。〔D5、OK-14〕 |
 | `rule.sc_qa_editor` | 2nd 的 `owner_work.qa_by`、原值 | 沿用 1st 的姓名對應方法，不能將第二位 QA 執行人視為 Reviewer。〔OK-14〕 |
 | `rule.sc_qa` | 2nd 的 `owner_work.qa_checked` | 有勾即保留，即使 `sc_done=0`。不重新執行新系統勾選條件。〔D8〕 |
-| `rule.note` | `annotations.body` | 整條異動共用一份 `target_key=change`、`annotation_kind=note`。NULL 不建列，空字串和換行如實存。不推測是否曾被清空。 |
+| `rule.note` | `annotations.body` | 整條異動共用一份 `target_key=change` 的 Note。NULL 不建列，空字串和換行如實存。不推測是否曾被清空。 |
 | `rule.update_date` | 原值 | 記錄任何欄位最後變更的時間。兩個 Owner 的 `status_at` 都留空。〔G3〕 |
 | `rule.sc_done` | 2nd 的 `owner_work.status_code`、原值 | 0～4，與 1st 分別對帳。只有預設 0 時依第 3 節處理。〔A5、D6〕 |
 | `rule.sc_owner` | 2nd 的 `owner_work.owner_label`、`owner_work.owner_id` | 不複製 1st，不由 `sc_editor` 自動指派。〔D1、D6〕 |

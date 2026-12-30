@@ -104,7 +104,9 @@ CREATE DATABASE IF NOT EXISTS drm_revision_workspace
 
 ### 既有資料庫升級
 
-停止寫入並備份。設定檔的 `database.name` 應指向包含 `revision_schema_version` 的工作區，例如 `drm_revision_workspace`。rev_0002 新增 `revision_file_chunks`，rev_0003 新增 `revision_file_spans`。升級只建立缺少的資料表及索引，保留原檔和工作紀錄。若已有分塊資料，禁止直接降版。舊框架的資料庫不會被自動轉換。升級時執行以下指令。
+停止寫入並備份。設定檔的 `database.name` 應指向包含 `revision_schema_version` 的工作區，例如 `drm_revision_workspace`。rev_0002 新增 `revision_file_chunks`，rev_0003 新增 `revision_file_spans`。若已有分塊資料，禁止直接降版。舊框架的資料庫不會被自動轉換。
+
+**[rev_0004](../backend/migrations/versions/rev_0004.py) 會刪除 `annotations` 中所有 Comment，並移除 `annotation_kind` 欄位。** 此步需要對 `annotations` 的 DELETE 與 ALTER 權限。即使回退結構，已刪除的 Comment 也只能從備份還原。Note 的對應位置、文字與版號均保留，原檔、工作狀態與稽核紀錄不變，不用重新匯入。請依序執行以下指令。
 
 ```sh
 make migrate CONFIG=config.yml

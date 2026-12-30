@@ -67,8 +67,8 @@ env REVISION_DB_TEST_CONFIG=config.yml make test-frontend
 | [Node 設定 API](../backend/tests/integration/test_node_settings.py) 與[瀏覽器操作](../frontend/tests/node-settings.spec.ts) | 新增、排序、切換工具及 2nd owner、多列儲存、衝突時保留草稿與整批回滾、稽核及手機版 |
 | [遷移測試](../backend/tests/integration/test_migration.py) | 拒絕異質資料庫、鍵與限制、Legacy 快照、孤兒資料隔離、姓名、時間、附件、失敗續跑和對帳 |
 | [交接第 8 項離線檢查](../backend/tests/unit/test_legacy_check.py)和[唯讀對帳](../backend/tests/integration/test_legacy_verify.py) | 無 MariaDB 連線時的 SQLite 檢查、結構及觸發器差異、未合併日誌、例外統計、報告權限、禁止寫入和續跑、父層與原文對應、附件所屬版本 |
-| [Step 5 工作 API](../backend/tests/integration/test_work.py) | 依 Rule ID 篩選修改紀錄、同名與跨版隔離、2nd Owner 狀態、工具篩選、Legacy 遷移後編輯、既有 2nd Owner 保留、封存唯讀及稽核回滾 |
-| [Step 5 網頁編輯](../frontend/tests/work.spec.ts) | Legacy 標示與工作表編輯、分工具判定、QA 與 Review、註記清空、雙分頁衝突選擇、失敗重試、窄螢幕、慢速請求與切版保護 |
+| [Step 5 工作 API](../backend/tests/integration/test_work.py) | 驗證 rev_0003 升至 rev_0004 清除 Comment 且保留 Note、空值及版號，依 Rule ID 篩選修改紀錄、同名與跨版隔離、2nd Owner 狀態、工具篩選、Legacy 遷移後編輯、既有 2nd Owner 保留、封存唯讀及稽核回滾 |
+| [Step 5 網頁編輯](../frontend/tests/work.spec.ts) | Legacy 標示與工作表編輯、分工具判定、QA 與 Review、50 字 Note 換行、長文開啟與清空、雙分頁衝突選擇、失敗重試、窄螢幕、慢速請求與切版保護 |
 | [Step 6 並行寫入](../backend/tests/integration/test_autosave.py) | 前後版資料隔離、工具與 Owner 數、同欄競寫、不同 Rule 首次新增註記及稽核完整性 |
 | [Step 6 即時儲存](../frontend/tests/autosave.spec.ts)及[佇列單元測試](../frontend/tests/field-queue.spec.ts) | 連續輸入及清空、伺服器版號、組字確認及取消、斷線後續寫、回應遺失、連續衝突、重新整理提示、註記關閉保護及 3,000 條 Rule 的翻頁編輯 |
 | [瀏覽器測試](../frontend/tests/) | 上傳進度與防重送、版本切換、Node、搜尋、註記、長文比較、灰色背景關閉與拖曳反白、Unicode、手機及側欄操作 |

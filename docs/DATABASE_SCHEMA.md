@@ -4,7 +4,7 @@
 
 [step1.sql](schema/step1.sql) 列出 25 張表的型別、NULL 條件、主鍵、唯一鍵、索引及外鍵。核心的改版與工作分工只涉及下方第 1 節的前兩組表。其餘表處理設定、選填功能、權限、稽核及移轉證據，可以分階段實作。**草案用於空白測試庫的設計評估，不可套在已有資料的庫上。** Step 2 已建立 [SQLAlchemy 模型](../backend/app/database/models/) 和 [Alembic rev_0001](../backend/migrations/versions/rev_0001.py)。實際建庫使用 [init-db](REVISION_WORKSPACE.md)，由獨立的 revision_schema_version 管理版本。〔OK-03、OK-63、2026-12-22 專案指示〕
 
-[Alembic rev_0002](../backend/migrations/versions/rev_0002.py) 增加原檔分塊表。[rev_0003](../backend/migrations/versions/rev_0003.py) 增加預覽索引表，共 27 張應用資料表。
+[Alembic rev_0002](../backend/migrations/versions/rev_0002.py) 增加原檔分塊表。[rev_0003](../backend/migrations/versions/rev_0003.py) 增加預覽索引表，共 27 張應用資料表。[rev_0004](../backend/migrations/versions/rev_0004.py) 移除 Comment，保留 Note 並簡化主鍵。
 
 ## 1. 資料字典
 
@@ -34,7 +34,7 @@
 | `change_sides` | PK (change_id, side_code) | old、new 各一側，body、description、operator_text、value_text、raw_text 保留文字精度和換行。缺標記的舊 Modified 另存 rule_changes.unsplit_text。 |
 | `tool_work` | PK id，唯一 (change_id, tool_id) | (revision_id, change_id) 及 (revision_id, tool_id) 同時參照父表，杜絕跨版拼接。second_state、structure_version 管理位置。reviewed、reviewed_by、reviewed_at、review_version 共一份。 |
 | `owner_work` | PK (work_id, owner_no)，owner_no 限 1 或 2 | 指派使用 owner_id、owner_label，判定使用 status_code、editor_id、status_at，QA 使用 qa_checked、qa_by、qa_at。三者各有版本。 |
-| `annotations` | PK (change_id, target_key, annotation_kind) | 例如 change、work/21/review、work/21/owner/2/status。伺服器從合法欄位和工作 ID 組成目標，核對歸屬及操作權。note 和 comment 各一筆多行文字。 |
+| `annotations` | PK (change_id, target_key) | 每個目標一筆 Note，body 保留原文和換行，version 供並行寫入核對。工作表使用整條 Rule 的 `target_key=change`。 |
 | `rule_categories` | PK id，name 唯一，sort_order、enabled | 選填的自訂 Rule Type。改名保留 ID，停用仍能查到舊選擇。選項編輯、排序需稽核。 |
 | `change_categories` | PK change_id，FK category_id 可空 | 一條異動可選一種分類。此欄、系統異動類型和 Rule／DER／MTSK 種類互不影響。〔A7、B9〕 |
 
@@ -90,7 +90,7 @@
 | --- | --- | --- |
 | Owner 指派、判定、QA | assignment_version、status_version、qa_version 各自核對 | 同一位置的不同欄位可分開提交。若改判會使 QA 失效，同時核對 QA。 |
 | 2nd 適用性、Review | structure_version、review_version | 更改位置或勾選時重讀所依賴的 Owner 版本，併發改判須重新檢查規則。 |
-| Comment、Note | 各自的 version，未建立時為 0 | 取得該異動的排他鎖後讀取內容並比對版號。清空保留空字串與新版號。 |
+| Note | 每個目標各有 version，未建立時為 0 | 取得該異動的排他鎖後讀取內容並比對版號。清空保留空字串與新版號。 |
 | 分類、到期日、設定 | 各自的 version | 初次寫入用唯一鍵防競爭，其後條件更新。 |
 
 **註記的並行寫入**　[編輯服務](../backend/app/revisions/editing.py)的每次註記請求使用獨立交易。先以鎖定讀取確認 Revision 可寫並鎖住對應的 `rule_changes` 列，再做該交易的第一次一致性讀取，取得現有註記。這樣同一條異動的寫入可依序核對最新值。對尚不存在的 `annotations` 鍵再執行 `FOR UPDATE` 可能鎖住相鄰鍵之間的空間，讓不同 Rule 的首次新增互相等待。後續擴充時應維持上述讀取順序。

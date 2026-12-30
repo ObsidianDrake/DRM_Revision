@@ -285,6 +285,12 @@
   text-transform: none;
   margin: 4px 0;
 }
+@container (max-width: 1100px) {
+  .rev-selector,
+  .rev-report {
+    padding-inline: 12px;
+  }
+}
 @container (max-width:650px) {
   .rev-selector,
   .rev-report {

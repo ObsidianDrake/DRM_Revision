@@ -49,20 +49,20 @@ export type Work = {
   structure_version: number
   review_version: number
 }
-export type Change = {
+type Rule = {
   id: string
   name: string
   kind: string
   change: ChangeType
   work: Work[]
-  has_annotation: boolean
 }
+export type Change = Rule & { note_preview: string }
 export type Changes = { total: number; items: Change[] }
-export type Detail = Change & {
+export type Detail = Rule & {
   sides: Record<string, { body: string }>
   location: Record<string, number>
   unsplit: string | null
-  annotations: { kind: 'comment' | 'note'; body: string; target: string; version: number }[]
+  annotations: { kind: 'note'; body: string; target: string; version: number }[]
 }
 export function label(v: Pick<Version, 'document' | 'from_label' | 'to_label'>) {
   if (!v.from_label && !v.to_label && v.document) return v.document

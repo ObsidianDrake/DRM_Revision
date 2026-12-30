@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { History, MessageSquare, MessageSquareText } from 'lucide-react'
+import { History } from 'lucide-react'
 import { Modal } from '../../Modal'
 import { useLoad, type Change, type Detail, type Tool } from '../data'
 import { EditStatus, FieldIssue } from './Feedback'
@@ -15,7 +15,13 @@ type Actions = {
   phase: Guard['phase']
 }
 
-function Notes({
+// Match the list API after an edit without reloading the other rows or their drafts.
+function notePreview(body: string) {
+  const characters = Array.from(body)
+  return characters.length > 200 ? characters.slice(0, 200).join('') + '…' : body
+}
+
+function NoteEditor({
   row,
   readOnly,
   phase,
@@ -24,62 +30,44 @@ function Notes({
   row: Detail
   readOnly: boolean
   phase: Guard['phase']
-  close: (hasText: boolean) => void
+  close: (body: string) => void
 }) {
   const [closing, setClosing] = useState(false)
-  const find = (kind: string) =>
-    row.annotations.find((n) => n.target === 'change' && n.kind === kind)
-  const c = find('comment')
-  const n = find('note')
-  const comment = useTextField({ change: row.id, field: 'comment' }, c?.body ?? '', c?.version ?? 0)
-  const note = useTextField({ change: row.id, field: 'note' }, n?.body ?? '', n?.version ?? 0)
+  const saved = row.annotations.find((n) => n.target === 'change' && n.kind === 'note')
+  const note = useTextField(
+    { change: row.id, field: 'note' },
+    saved?.body ?? '',
+    saved?.version ?? 0,
+  )
   async function dismiss() {
     setClosing(true)
-    const results = await Promise.all([comment.flush(), note.flush()])
-    if (results.every(Boolean)) close(!!(comment.input.value || note.input.value))
+    if (await note.flush()) close(note.input.value)
     else setClosing(false)
   }
   return (
-    <Modal
-      title="Comment 與 Note"
-      className="rule-notes"
-      close={dismiss}
-      locked={closing}
-      closeOnBackdrop
-    >
+    <Modal title="Note" className="rule-notes" close={dismiss} locked={closing} closeOnBackdrop>
       <div className="rule-context">{row.name}</div>
       <fieldset>
-        {(
-          [
-            ['Comment', comment],
-            ['Note', note],
-          ] as const
-        ).map(([title, field]) => (
-          <div key={title}>
-            <label>
-              {title}
-              <textarea
-                aria-label={title}
-                rows={5}
-                maxLength={100000}
-                placeholder={readOnly ? '無內容' : '輸入' + title + '…'}
-                readOnly={readOnly || closing}
-                {...field.input}
-                onKeyDown={(event) => {
-                  if (
-                    !event.nativeEvent.isComposing &&
-                    (event.ctrlKey || event.metaKey) &&
-                    event.key === 'Enter'
-                  ) {
-                    event.preventDefault()
-                    event.currentTarget.blur()
-                  }
-                }}
-              />
-            </label>
-            <FieldIssue issue={field.issue} />
-          </div>
-        ))}
+        <textarea
+          aria-label="Note"
+          autoFocus
+          rows={5}
+          maxLength={100000}
+          placeholder={readOnly ? '無內容' : '輸入 Note…'}
+          readOnly={readOnly || closing}
+          {...note.input}
+          onKeyDown={(event) => {
+            if (
+              !event.nativeEvent.isComposing &&
+              (event.ctrlKey || event.metaKey) &&
+              event.key === 'Enter'
+            ) {
+              event.preventDefault()
+              event.currentTarget.blur()
+            }
+          }}
+        />
+        <FieldIssue issue={note.issue} />
       </fieldset>
       <footer>
         <EditStatus phase={phase} readOnly={readOnly} />
@@ -91,40 +79,43 @@ function Notes({
   )
 }
 
-function LoadNotes({
+function LoadNote({
   rid,
   row,
   phase,
   readOnly,
   close,
 }: Omit<Actions, 'tools'> & {
-  close: (hasText?: boolean) => void
+  close: (body?: string) => void
 }) {
+  // Always edit the full, versioned value. The list preview may be shortened or stale.
   const { data, error } = useLoad<Detail>('revisions/' + rid + '/changes/' + row.id)
-  if (data) return <Notes row={data} readOnly={readOnly} phase={phase} close={close} />
+  if (data) return <NoteEditor row={data} readOnly={readOnly} phase={phase} close={close} />
   return (
-    <Modal title="Comment 與 Note" close={() => close()} closeOnBackdrop>
+    <Modal title="Note" close={() => close()} closeOnBackdrop>
       <div className="rule-context" role={error ? 'alert' : undefined}>
-        {error || '載入註記中…'}
+        {error || '載入 Note 中…'}
       </div>
     </Modal>
   )
 }
 
 export function RuleActions({ rid, row, tools, readOnly, phase }: Actions) {
-  const [active, open] = useState<'notes' | 'history'>()
-  const [annotated, setAnnotated] = useState(row.has_annotation)
+  const [active, open] = useState<'note' | 'history'>()
+  const [note, setNote] = useState(row.note_preview)
+  const textId = useId()
   const close = () => open(undefined)
   return (
     <td className="rule-actions">
       <div>
         <button
-          className={'icon' + (annotated ? ' annotated' : '')}
-          aria-label="Comment 與 Note"
-          title={annotated ? '已有 Comment 或 Note' : 'Comment 與 Note'}
-          onClick={() => open('notes')}
+          className={'rule-note' + (note ? '' : ' empty-note')}
+          aria-label="Note"
+          aria-describedby={textId}
+          title={readOnly ? '檢視 Note' : '編輯 Note'}
+          onClick={() => open('note')}
         >
-          {annotated ? <MessageSquareText /> : <MessageSquare />}
+          <span id={textId}>{note || (readOnly ? '—' : '新增 Note')}</span>
         </button>
         <button
           className="icon"
@@ -135,15 +126,15 @@ export function RuleActions({ rid, row, tools, readOnly, phase }: Actions) {
           <History />
         </button>
       </div>
-      {active === 'notes' &&
+      {active === 'note' &&
         createPortal(
-          <LoadNotes
+          <LoadNote
             rid={rid}
             row={row}
             readOnly={readOnly}
             phase={phase}
-            close={(hasText) => {
-              if (hasText !== undefined) setAnnotated(hasText)
+            close={(body) => {
+              if (body !== undefined) setNote(notePreview(body))
               close()
             }}
           />,

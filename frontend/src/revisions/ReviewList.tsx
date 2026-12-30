@@ -37,7 +37,7 @@ function Description({ rid, row, close }: { rid: string; row: Change; close: () 
     return source && { value: source.body, line: data.location[key] || 0 }
   }
   const annotations = data?.annotations
-    .filter((n) => n.body)
+    .filter((n) => n.kind === 'note' && n.body)
     .map((n) => (
       <section className="rev-annotation" key={n.kind + n.target}>
         <strong>{n.kind}</strong>

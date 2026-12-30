@@ -2,18 +2,21 @@ import { expect, test, type Locator } from '@playwright/test'
 import { field, project, saved } from './work-fixture'
 
 async function expectActionsPinned(grid: Locator, overflow = false) {
-  await expect(grid.locator('thead th:last-child')).toHaveText('紀錄')
+  await expect(grid.locator('thead th:last-child span')).toHaveText(['Note', '紀錄'])
   await expect
     .poll(() =>
       grid.evaluate((el, scrollable) => {
         const right = el.getBoundingClientRect().left + el.clientLeft + el.clientWidth
         const actions = el.querySelectorAll('thead th:last-child, tbody td.rule-actions')
+        const width = actions[0].getBoundingClientRect().width
         const overflows = el.scrollWidth > el.clientWidth
         return (
+          width >= 116 &&
+          width <= 240 &&
           overflows === scrollable &&
           Array.from(actions).every((cell) => {
             const rect = cell.getBoundingClientRect()
-            return rect.width === 72 && rect.right === right && rect.right <= window.innerWidth
+            return rect.width === width && rect.right === right && rect.right <= window.innerWidth
           })
         )
       }, overflow),
@@ -69,7 +72,7 @@ test('a single tool fills one cell between Type and actions at every desktop wid
 test('the divider between tools follows the pointer and remembers a bounded width', async ({
   page,
 }) => {
-  await page.setViewportSize({ width: 1600, height: 900 })
+  await page.setViewportSize({ width: 1920, height: 900 })
   await project(page)
   const header = page.locator('.rev-grid thead th:nth-child(3)')
   const handle = header.getByRole('separator', { name: '調整 Tool One 欄寬' })
@@ -116,6 +119,8 @@ test('the fifth column and buttons stay fixed during drag, keyboard resizing and
   }
   const heading = grid.locator('thead th:nth-child(5)')
   const button = grid.getByRole('button', { name: '修改紀錄' }).first()
+  const initial = await first.getAttribute('aria-valuenow')
+  const limit = await first.getAttribute('aria-valuemax')
   const startHeading = await heading.boundingBox()
   const startButton = await button.boundingBox()
   const bar = (await first.boundingBox())!
@@ -128,10 +133,10 @@ test('the fifth column and buttons stay fixed during drag, keyboard resizing and
   expect(await heading.boundingBox()).toEqual(startHeading)
   expect(await button.boundingBox()).toEqual(startButton)
   await page.mouse.move(bar.x + 300, y)
-  await expect(first).toHaveAttribute('aria-valuenow', '424')
+  await expect(first).toHaveAttribute('aria-valuenow', limit!)
   await expectActionsPinned(grid)
   await page.mouse.up()
-  await expect(first).toHaveAttribute('aria-valuemax', '424')
+  await expect(first).toHaveAttribute('aria-valuemax', limit!)
   expect(await heading.boundingBox()).toEqual(startHeading)
   expect(await button.boundingBox()).toEqual(startButton)
   await expect(last.getByRole('separator')).toHaveCount(0)
@@ -140,7 +145,7 @@ test('the fifth column and buttons stay fixed during drag, keyboard resizing and
   await first.press('Home')
   await first.press('ArrowRight')
   await expect(first).toHaveAttribute('aria-valuenow', '328')
-  await expect(first).toHaveAttribute('aria-valuemax', '424')
+  await expect(first).toHaveAttribute('aria-valuemax', limit!)
   await first.press('End')
   await expectActionsPinned(grid)
   const filter = page.getByLabel('篩選 EDA 工具')
@@ -151,11 +156,11 @@ test('the fifth column and buttons stay fixed during drag, keyboard resizing and
   }
   await filter.selectOption('')
   await expect(grid.getByRole('separator')).toHaveCount(1)
-  await expect(grid.locator('.work-heading').first()).toHaveCSS('width', '424px')
+  await expect(grid.locator('.work-heading').first()).toHaveCSS('width', limit + 'px')
   await expect(last).toHaveCSS('width', '320px')
   await expectActionsPinned(grid)
   await first.press('Enter')
-  await expect(first).toHaveAttribute('aria-valuenow', '372')
+  await expect(first).toHaveAttribute('aria-valuenow', initial!)
 })
 
 test('saved widths refit after reload, sidebar and desktop window resizing', async ({ page }) => {
@@ -192,13 +197,14 @@ test('resizing still works when the browser blocks local preferences', async ({ 
   })
   await project(page)
   const handle = page.getByRole('separator', { name: '調整 Tool One 欄寬' })
+  const initial = await handle.getAttribute('aria-valuenow')
   await handle.press('ArrowLeft')
-  await expect(page.locator('.work-cell').first()).toHaveCSS('width', '364px')
+  await expect(page.locator('.work-cell').first()).toHaveCSS('width', Number(initial) - 8 + 'px')
   await handle.press('Home')
   await handle.press('ArrowLeft')
   await expect(handle).toHaveAttribute('aria-valuenow', '320')
   await page.reload()
-  await expect(handle).toHaveAttribute('aria-valuenow', '372')
+  await expect(handle).toHaveAttribute('aria-valuenow', initial!)
 })
 
 test('three tools share the same grid, with two independent dividers and a fixed outer edge', async ({

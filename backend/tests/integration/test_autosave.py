@@ -63,7 +63,7 @@ def test_one_hundred_editors(api, engine):
     rows = api.get(base + "/changes").json()["items"]
     assert len(rows) == 21
 
-    # 20 rules each have four independent writers. Another 20 writers compete
+    # 20 rules each have two owners, a review, and a note. Another 20 writers compete
     # for a single version of one owner on the final rule.
     barrier = Barrier(100, timeout=30)
     rounds = 3
@@ -71,22 +71,24 @@ def test_one_hundred_editors(api, engine):
     def editor(index):
         row = rows[min(index // 4, 20)]
         slot = index % 4 if index < 80 else 0
-        if slot < 2:
-            url = base + "/work/" + row["work"][slot]["id"]
+        if slot == 3:
+            url = base + "/changes/" + row["id"] + "/note"
         else:
-            url = base + "/changes/" + row["id"] + ("/comment" if slot == 2 else "/note")
+            url = base + "/work/" + row["work"][slot % 2]["id"]
         results = []
         for step in range(rounds):
-            text = f"Editor {index} round {step}"
-            body = (
-                dict(field="owner", position=1, value=text, version=step + 1)
-                if slot < 2
-                else dict(body=text, version=step)
-            )
+            value = f"Editor {index} round {step}"
+            if slot < 2:
+                body = dict(field="owner", position=1, value=value, version=step + 1)
+            elif slot == 2:
+                value = step % 2 == 0
+                body = dict(field="review", value=value, version=step + 1)
+            else:
+                body = dict(body=value, version=step)
             barrier.wait()
             start = perf_counter()
             response = api.patch(url, json=body)
-            results.append((response, perf_counter() - start, text))
+            results.append((response, perf_counter() - start, value))
         return results
 
     with ThreadPoolExecutor(max_workers=100) as pool:
@@ -107,14 +109,13 @@ def test_one_hundred_editors(api, engine):
     changes = api.get(base + "/history?limit=500").json()
     updates = [e for e in changes if e["action"] == "UPDATE"]
     assert Counter(e["new"] for e in updates) == Counter(
-        text for r, _, text in calls if r.status_code == 200
+        value for r, _, value in calls if r.status_code == 200
     )
     for index, row in enumerate(rows):
         detail = api.get(base + "/changes/" + row["id"]).json()
         if index < 20:
             values = [work["owners"][0]["name"] for work in detail["work"]]
-            annotations = {a["kind"]: a["body"] for a in detail["annotations"]}
-            values.extend([annotations["comment"], annotations["note"]])
+            values.extend([detail["work"][0]["reviewed"], detail["annotations"][0]["body"]])
             assert values == [runs[4 * index + slot][-1][2] for slot in range(4)]
         else:
             assert detail["work"][0]["owners"][0]["name"] == winner["value"]
