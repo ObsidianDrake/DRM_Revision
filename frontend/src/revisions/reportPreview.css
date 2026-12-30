@@ -39,13 +39,36 @@ dialog.report-preview[open] {
 .report-preview .primary:hover {
   background: #1745bf;
 }
-.preview-message {
+.preview-body {
+  position: relative;
+  min-height: 0;
   flex: 1;
+  display: flex;
+  background: var(--light);
+}
+.preview-message {
+  position: absolute;
+  inset: 0;
   display: flex;
   justify-content: center;
   align-items: center;
   gap: 12px;
   padding: 16px;
+}
+.preview-body pre + .preview-message {
+  inset: auto 12px 12px;
+  margin-inline: auto;
+  width: fit-content;
+  max-width: calc(100% - 24px);
+  padding: 7px 12px;
+  font-size: 13px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: white;
+  box-shadow: 0 2px 12px #101c3714;
+}
+.preview-message[role='status'] {
+  pointer-events: none;
 }
 .report-preview pre {
   flex: 1;
@@ -55,9 +78,12 @@ dialog.report-preview[open] {
   margin: 0;
   overflow: auto;
   overscroll-behavior: contain;
-  padding: 18px 22px;
+  overflow-anchor: none;
+  scrollbar-gutter: stable;
+  padding: 12px 0;
+  white-space: pre;
   font:
-    13px/1.65 ui-monospace,
+    13px/22px ui-monospace,
     Consolas,
     monospace;
   tab-size: 4;
@@ -71,9 +97,65 @@ dialog.report-preview[open] {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+.preview-rail {
+  display: block;
+  overflow: clip;
+  position: relative;
+}
+.preview-rows {
+  position: absolute;
+  inset-inline: 0;
+}
+.preview-line {
+  display: block;
+  position: relative;
+  min-height: 22px;
+  padding: 0 16px 0 calc(var(--digits) * 1ch + 44px);
+}
+.preview-line::before {
+  position: absolute;
+  content: attr(data-line);
+  left: 0;
+  width: calc(var(--digits) * 1ch + 14px);
+  padding-right: 12px;
+  text-align: right;
+  color: var(--muted);
+  border-right: 1px solid var(--border);
+  height: 100%;
+  user-select: none;
+  white-space: pre;
+}
+.preview-line.targeted {
+  background: #e1ebff;
+}
 .report-preview footer {
   padding-block: 9px;
-  gap: 6px;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.preview-position {
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.preview-jump {
+  display: flex;
+  align-items: center;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+}
+.preview-jump input {
+  width: 95px;
+  padding: 5px 0 5px 8px;
+  font-size: 13px;
+}
+.preview-jump button {
+  color: var(--blue);
+  width: 32px;
+  height: 32px;
+  border-radius: 5px;
+}
+.preview-jump button:hover {
+  background: var(--pale);
 }
 .preview-wrap {
   margin-right: auto;
@@ -86,7 +168,12 @@ dialog.report-preview[open] {
   background: var(--pale);
 }
 @media (max-width: 600px) {
-  .report-preview :is(header, footer, pre) {
+  .preview-position {
+    order: 1;
+    width: 100%;
+    text-align: right;
+  }
+  .report-preview :is(header, footer) {
     gap: 4px;
     padding: 10px;
   }

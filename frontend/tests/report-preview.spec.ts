@@ -1,26 +1,26 @@
 import { readFileSync } from 'node:fs'
 import { expect, test } from '@playwright/test'
-import { previewParts } from '../src/revisions/useReportPreview'
+import { unpack } from '../src/revisions/useReportPreview'
+import { PreviewLayout, maxScroll, positionFor, scrollToY } from '../src/revisions/previewLayout'
 import { project } from './work-fixture'
 
-test('rendered parts preserve all text, including CRLF and supplementary characters', () => {
-  for (const raw of [
-    '\n'.repeat(65536),
-    'a\r\nb\r\u2028\u2029'.repeat(8000),
-    'a'.repeat(16383) + '\r\n' + 'b'.repeat(32768),
-    'x'.repeat(16383) + '𠀀'.repeat(3000) + 'end',
-  ]) {
-    const parts = previewParts(raw)
-    expect(parts.join('')).toBe(raw)
-    for (const part of parts) {
-      expect(part.length).toBeLessThanOrEqual(16384)
-      expect(part.match(/\r\n|[\n\r\u2028\u2029]/g)?.length ?? 0).toBeLessThanOrEqual(512)
-      expect(part).not.toMatch(/[\ud800-\udbff]$|^[\udc00-\udfff]/)
-    }
-    expect(parts.some((part, i) => part.endsWith('\r') && parts[i + 1]?.startsWith('\n'))).toBe(
-      false,
-    )
-  }
+test('physical line numbers survive soft splits, CRLF and Unicode', () => {
+  const rows = ['中文𠀀', 'more\r\n', '\r', 'D\u2028', 'E\u2029', '\n', 'end']
+  const result = unpack({ rows, first_row: 5, first_line: 2, total_rows: 11, total_lines: 7 })
+  expect(result.rows.map((r) => r.line)).toEqual([2, 2, 3, 4, 5, 6, 7])
+  expect(result.rows.map((r) => r.text)).toEqual(rows)
+})
+
+test('measured rows and compressed scrolling do not allocate one element per line', () => {
+  const total = 100_000_000
+  const measured = new PreviewLayout().measure([{ row: 37, extra: 110 }], false)
+  expect(measured.at(measured.top(38) - 1, total)).toBe(37)
+  expect(measured.at(measured.top(38), total)).toBe(38)
+  const limit = measured.top(total + 1) - 500
+  expect(positionFor(limit, limit)).toBe(maxScroll)
+  expect(scrollToY(maxScroll, 0, limit)).toBe(limit)
+  expect(scrollToY(maxScroll / 2, 0, limit)).toBe(Math.round(limit / 2))
+  expect(scrollToY(maxScroll / 2 + 64, limit / 2, limit)).toBe(limit / 2 + 64)
 })
 
 test('the file button previews plain text and only the dialog downloads the original', async ({
@@ -84,54 +84,90 @@ test('preview handles retries, long lines and untrusted text on a narrow screen'
   const text = dialog.getByLabel('報表原文')
   await expect(text).toContainText('<img src=x>')
   await expect(dialog.locator('img')).toHaveCount(0)
-  const parts = [await text.textContent()]
-  const next = dialog.getByLabel('下一段')
-  await expect(next).toBeInViewport()
+  await expect(dialog.getByLabel('下一段')).toHaveCount(0)
+  await expect(dialog.getByLabel('跳至行號')).toBeInViewport()
   await dialog.screenshot({ path: info.outputPath('preview-mobile.png') })
-  while (await next.isEnabled()) {
-    await next.click()
-    await expect(text).toBeVisible()
-    parts.push(await text.textContent())
-    await expect(dialog.getByText('第 ' + parts.length + ' 段')).toBeVisible()
-  }
-  expect(parts.join('')).toBe(raw)
-  for (const part of parts.slice(0, -1).reverse()) {
-    await dialog.getByLabel('上一段').click()
-    await expect(text).toBeVisible()
-    expect(await text.textContent()).toBe(part)
-  }
-  await expect(dialog.getByLabel('上一段')).toBeDisabled()
+  await text.press('End')
+  await expect(text).toContainText('Total 1 rules are newly added')
+  await text.press('Home')
+  await expect(text.locator('[data-row="1"]')).toBeInViewport()
+  await expect(text).toContainText('<img src=x>')
+  await expect(dialog.locator('img')).toHaveCount(0)
   await page.keyboard.press('Escape')
   await expect(dialog).toHaveCount(0)
 })
 
-test('dense reports only render a bounded part and fetch on demand', async ({ page }) => {
-  const report = Buffer.concat([
-    Buffer.alloc(65536, '\n'),
-    readFileSync('../samples/DRM.Next.CPreport'),
-  ])
+test('wheel across a page, scroll up and seek through dense empty lines', async ({ page }) => {
+  const source = readFileSync('../samples/DRM.Next.CPreport')
+  const report = Buffer.concat([Buffer.alloc(65536, '\n'), source])
   await project(page, { report })
   const requests: string[] = []
   page.on('request', (req) => {
-    if (req.url().includes('/files/')) requests.push(req.url())
+    if (req.url().includes('/files/')) requests.push(new URL(req.url()).search)
   })
   await page.getByRole('button', { name: '預覽報表 Demo.CPreport' }).click()
   const dialog = page.getByRole('dialog')
   const text = dialog.getByLabel('報表原文')
-  await expect(text).toBeVisible()
-  expect(await text.textContent()).toBe('\n'.repeat(512))
-  await dialog.getByLabel('下一段').evaluate(async (button) => {
-    for (let i = 0; i < 80; i++) {
-      ;(button as HTMLButtonElement).click()
-      await new Promise(requestAnimationFrame)
-    }
+  await expect(text.locator('[data-row="1"]')).toBeInViewport()
+  expect(requests).toEqual(['?row=1'])
+  await text.evaluate((el) => {
+    el.scrollTop = 2012 * 22
   })
-  await expect(dialog.getByText('第 81 段')).toBeVisible()
-  await expect(dialog.locator('pre')).toHaveCount(1)
-  expect(await text.evaluate((node) => node.scrollHeight)).toBeLessThan(15000)
-  expect(requests).toHaveLength(1)
-  await page.keyboard.press('Escape')
-  await expect(dialog).toHaveCount(0)
+  await expect.poll(() => requests.includes('?row=2049')).toBeTruthy()
+  await text.hover()
+  await page.mouse.wheel(0, 460)
+  await expect(text.locator('[data-row="2049"]')).toBeInViewport()
+  await page.mouse.wheel(0, -460)
+  await expect(text.locator('[data-row="2014"]')).toBeInViewport()
+  expect(requests.filter((q) => q === '?row=2049')).toHaveLength(1)
+  await text.evaluate((el) => {
+    el.scrollTop = el.scrollHeight
+  })
+  await expect(text).toContainText('## DRM1')
+  await expect(text.locator('[data-line="65560"]')).toBeInViewport()
+  expect(requests.length).toBeLessThanOrEqual(5)
+  const input = dialog.getByLabel('跳至行號')
+  await input.fill('32767')
+  await input.press('Enter')
+  await expect(text.locator('.targeted[data-line="32767"]')).toBeInViewport()
+  await expect(text).toBeFocused()
+  await text.press('Home')
+  await expect(text.locator('[data-row="1"]')).toBeInViewport()
+  expect(await text.locator('[data-row]').count()).toBeLessThan(100)
+  expect(requests).toContain('?line=32767')
+  expect(requests.length).toBeLessThan(10)
+})
+
+test('wrap changes, resize and retry keep the requested line visible', async ({ page }) => {
+  const lines = Array.from({ length: 5000 }, (_, i) => '-'.repeat(i % 3 === 0 ? 360 : 85) + '\r\n')
+  await project(page, {
+    report: Buffer.concat([
+      Buffer.from(lines.join('')),
+      readFileSync('../samples/DRM.Next.CPreport'),
+    ]),
+  })
+  await page.getByRole('button', { name: '預覽報表 Demo.CPreport' }).click()
+  const dialog = page.getByRole('dialog')
+  const text = dialog.getByLabel('報表原文')
+  const input = dialog.getByLabel('跳至行號')
+  await page.route('**/preview?line=4000', (route) => route.abort(), { times: 1 })
+  await input.fill('4000')
+  await input.press('Enter')
+  await expect(dialog.getByRole('alert')).toBeVisible()
+  await expect(text.locator('[data-row="1"]')).toBeInViewport()
+  await dialog.getByText('重試').click()
+  const target = text.locator('[data-line="4000"]')
+  await expect(target).toBeInViewport()
+  await page.setViewportSize({ width: 375, height: 720 })
+  await expect(target).toBeInViewport()
+  await dialog.getByRole('button', { name: '自動換行' }).click()
+  await expect(target).toBeInViewport()
+  await expect.poll(() => text.evaluate((el) => el.scrollWidth > el.clientWidth)).toBeTruthy()
+  await dialog.getByRole('button', { name: '自動換行' }).click()
+  await expect.poll(() => text.evaluate((el) => el.scrollWidth === el.clientWidth)).toBeTruthy()
+  await expect(target).toBeInViewport()
+  await text.press('End')
+  await expect(text.locator('[data-line="5024"]')).toBeInViewport()
 })
 
 test('closing a pending preview cancels the fetch and oversize responses stay out of the DOM', async ({
@@ -175,4 +211,65 @@ test('closing a pending preview cancels the fetch and oversize responses stay ou
   await expect(dialog.getByRole('link', { name: '下載原檔' })).toBeVisible()
   await dialog.getByText('重試').click()
   await expect(dialog.locator('pre')).toContainText('## DRM1')
+})
+
+test('a million-line file supports small scrolls and direct jumps at both ends', async ({
+  page,
+}) => {
+  const raw = Buffer.concat([
+    Buffer.alloc(1_000_000, '\n'),
+    readFileSync('../samples/DRM.Next.CPreport'),
+  ])
+  await project(page, { report: raw })
+  await page.getByRole('button', { name: '預覽報表 Demo.CPreport' }).click()
+  const text = page.getByLabel('報表原文')
+  await expect(text.locator('[data-row="1"]')).toBeInViewport()
+  expect(await text.evaluate((el) => el.scrollHeight)).toBeLessThan(maxScroll + 1000)
+  await text.evaluate((el) => {
+    el.scrollTop = el.scrollHeight * 0.5
+  })
+  await expect(text).toHaveAttribute('aria-busy', 'false')
+  const input = page.getByLabel('跳至行號')
+  await input.fill('500000')
+  await input.press('Enter')
+  await expect(text.locator('.targeted[data-line="500000"]')).toBeInViewport()
+  await text.hover()
+  await page.mouse.wheel(0, 220)
+  await expect(text.locator('[data-row="500010"]')).toBeInViewport()
+  await expect(text.locator('[data-row="500003"]')).not.toBeInViewport()
+  await expect(text.locator('[data-row="500040"]')).not.toBeInViewport()
+  await text.press('End')
+  await expect(text.locator('[data-row="1000024"]')).toBeInViewport()
+  await text.press('Home')
+  await expect(text.locator('[data-row="1"]')).toBeInViewport()
+})
+
+test('a pending seek cannot replace a more recent jump', async ({ page }) => {
+  await project(page, {
+    report: Buffer.concat([
+      Buffer.alloc(20000, '\n'),
+      readFileSync('../samples/DRM.Next.CPreport'),
+    ]),
+  })
+  const delay = Promise.withResolvers<void>()
+  await page.route('**/preview?line=5000', async (route) => {
+    await delay.promise
+    await route.continue()
+  })
+  await page.getByRole('button', { name: '預覽報表 Demo.CPreport' }).click()
+  const input = page.getByLabel('跳至行號')
+  const text = page.getByLabel('報表原文')
+  try {
+    const sent = page.waitForRequest('**/preview?line=5000')
+    await input.fill('5000')
+    await input.press('Enter')
+    const old = await sent
+    const cancelled = page.waitForEvent('requestfailed', (r) => r === old)
+    await input.fill('12500')
+    await input.press('Enter')
+    await cancelled
+    await expect(text.locator('.targeted[data-line="12500"]')).toBeInViewport()
+  } finally {
+    delay.resolve()
+  }
 })

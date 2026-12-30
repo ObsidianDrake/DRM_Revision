@@ -48,19 +48,40 @@ test('a large original is read on demand and never accumulated in the preview', 
   const dialog = page.getByRole('dialog', { name: 'volume.CPreport', exact: true })
   const pre = dialog.getByLabel('報表原文')
   await expect(pre).toContainText('## DRM1')
-  expect(requests).toHaveLength(1)
-  const next = dialog.getByLabel('下一段')
-  for (let i = 0; i < 80; i++) await next.click()
-  await expect(pre).toBeVisible()
-  await expect(dialog.getByText('第 81 段')).toBeVisible()
-  expect(await pre.evaluate((el) => el.textContent!.length)).toBeLessThanOrEqual(16384)
-  expect(requests.map((url) => Number(new URL(url).searchParams.get('offset')))).toEqual(
-    Array.from({ length: 21 }, (_, i) => i * 65536),
+  const lines = sizeMiB * 256 + 24
+  await expect(dialog.locator('.preview-position')).toContainText(
+    '共 ' + lines.toLocaleString() + ' 行',
   )
+  await expect(dialog.getByLabel('下一段')).toHaveCount(0)
+  await pre.evaluate((el) => {
+    el.scrollTop = el.scrollHeight
+  })
+  await expect(pre.locator('[data-line="' + lines + '"]').last()).toBeInViewport()
+  const countAtEnd = requests.length
+  expect(countAtEnd).toBeLessThanOrEqual(5)
+  for (const fraction of [0.25, 0.75, 0.5, 0.1, 0.9]) {
+    const line = Math.floor(lines * fraction)
+    await dialog.getByLabel('跳至行號').fill(String(line))
+    await dialog.getByLabel('跳至行號').press('Enter')
+    await expect(pre.locator('.targeted[data-line="' + line + '"]').first()).toBeInViewport()
+    expect(await pre.locator('[data-row]').count()).toBeLessThan(100)
+    expect(await pre.evaluate((el) => el.textContent!.length)).toBeLessThan(160 * 1024)
+  }
+  await pre.press('Home')
+  await expect(pre.locator('[data-line="1"]')).toBeInViewport()
+  expect(requests.every((url) => url.includes('/preview?'))).toBeTruthy()
+  expect(requests.length).toBeLessThan(30)
   const after = await heap()
   await page.keyboard.press('Escape')
   await expect(dialog).toHaveCount(0)
   await expect(page.getByLabel('搜尋 Rule')).toBeEnabled()
-  console.log({ sizeMiB, requests: requests.length, before, after, closed: await heap() })
+  console.log({
+    sizeMiB,
+    countAtEnd,
+    requests: requests.length,
+    before,
+    after,
+    closed: await heap(),
+  })
   await client.detach()
 })

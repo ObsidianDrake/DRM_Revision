@@ -4,7 +4,7 @@
 
 [step1.sql](schema/step1.sql) 列出 25 張表的型別、NULL 條件、主鍵、唯一鍵、索引及外鍵。核心的改版與工作分工只涉及下方第 1 節的前兩組表。其餘表處理設定、選填功能、權限、稽核及移轉證據，可以分階段實作。**草案用於空白測試庫的設計評估，不可套在已有資料的庫上。** Step 2 已建立 [SQLAlchemy 模型](../backend/app/database/models/) 和 [Alembic rev_0001](../backend/migrations/versions/rev_0001.py)。實際建庫使用 [init-db](REVISION_WORKSPACE.md)，由獨立的 revision_schema_version 管理版本。〔OK-03、OK-63、2026-12-22 專案指示〕
 
-[Alembic rev_0002](../backend/migrations/versions/rev_0002.py) 在基線上增加一張原檔分塊表，現行共 26 張業務表。
+[Alembic rev_0002](../backend/migrations/versions/rev_0002.py) 增加原檔分塊表。[rev_0003](../backend/migrations/versions/rev_0003.py) 增加預覽索引表，共 27 張應用資料表。
 
 ## 1. 資料字典
 
@@ -17,6 +17,7 @@
 | `project_heads` | PK project_id，複合 FK (project_id, revision_id) | Project 預設開啟哪一版，只有指向同一 Project 才有效。預設版切換有自己的 version。 |
 | `revision_files` | PK id，FK revision_id，file_role、file_name、byte_size、sha256、file_bytes | 每個上傳原檔與附件一列。檔名僅供顯示。歷史檔案無法取得時不建假檔。 |
 | `revision_file_chunks` | PK (file_id, chunk_no)，FK file_id → revision_files.id，data | 新原檔首塊後的資料，由 1 起編號。既有原檔不需轉換。 |
+| `revision_file_spans` | PK (file_id, first_row)，索引 (file_id, last_line, first_row)，FK file_id → revision_files.id | 每批記錄原始行號、顯示列號的起訖、byte_offset 和 byte_count。索引可從原檔重建，不含原文，不計入 Legacy 對帳指紋。 |
 | `revision_tools` | PK (revision_id, tool_id)，policy_id、tool_label、allow_second、sort_order、due_on | 匯入時固定工具、名稱、順序、2nd 能力及政策。到期日按工具各自更新及稽核。DATE 表示業務日，截止時區與時間待確認。 |
 
 **匯入證據。** `source_manifest` 是有格式版本的 JSON 文字，記錄輸入格式、解析器、前後檔案資訊、來源提供的檢查碼、選項、摘要、附件清單、警告、節錄標記及來源定位方式。固定查詢使用關聯欄位。來源宣告筆數和實際寫入筆數分開。節錄檔不能靠統計數還原未提供內容。〔F2、F10、F13、OQ-A8〕

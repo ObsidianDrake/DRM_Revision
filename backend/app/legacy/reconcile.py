@@ -45,7 +45,8 @@ def fingerprint(conn):
     """Detect edits between attempts, including mutations outside the migration service."""
     digest = hashlib.sha256()
     for table in m.Base.metadata.sorted_tables:
-        if table is m.MigrationRun.__table__:
+        # A first preview can add derived seek points after the migration is accepted.
+        if table in (m.MigrationRun.__table__, m.RevisionFileSpan.__table__):
             continue
         if table is m.RevisionFileChunk.__table__ and not conn.scalar(
             select(m.RevisionFileChunk.file_id).limit(1)

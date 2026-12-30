@@ -104,13 +104,15 @@ CREATE DATABASE IF NOT EXISTS drm_revision_workspace
 
 ### 既有資料庫升級
 
-停止寫入並備份。設定檔的 `database.name` 應指向包含 `revision_schema_version` 的工作區，例如 `drm_revision_workspace`。從 rev_0001 更新到 rev_0002 只會新增 `revision_file_chunks`，現有原檔及工作不需搬移。若已有分塊資料，禁止直接降版。舊框架的資料庫不會被自動轉換。升級時執行以下指令。
+停止寫入並備份。設定檔的 `database.name` 應指向包含 `revision_schema_version` 的工作區，例如 `drm_revision_workspace`。rev_0002 新增 `revision_file_chunks`，rev_0003 新增 `revision_file_spans`。升級只建立缺少的資料表及索引，保留原檔和工作紀錄。若已有分塊資料，禁止直接降版。舊框架的資料庫不會被自動轉換。升級時執行以下指令。
 
 ```sh
 make migrate CONFIG=config.yml
 make check-db CONFIG=config.yml
 make run CONFIG=config.yml
 ```
+
+新版服務帳號需要對 `revision_file_spans` 有 SELECT、INSERT 權限。新檔在匯入交易中建立索引。既有檔案在第一次用新版預覽時才補建，服務會依序讀取整份原檔，每批最多 512 KiB。大型舊檔第一次開啟可能較久。相同檔案的並行請求會共用索引，失敗時整批回滾，可按「重試」。既有整檔欄位、分塊資料及 Legacy 遷移時有保存的附件皆可使用，無須重新匯入。若 Legacy 僅有檔名或路徑，系統無法從中還原原文。
 
 若收到資料庫結構不符的錯誤，先核對設定的庫名與連線位置，請勿在其他應用的資料庫內重建資料表。需遷移公司 Legacy 資料時使用[獨立候選庫](REVISION_WORKSPACE.md#legacy-試跑)。
 

@@ -122,6 +122,7 @@ def test_audit_failure_rolls_back(api, engine):
             m.RuleChange,
             m.RevisionFile,
             m.RevisionFileChunk,
+            m.RevisionFileSpan,
             m.OwnerWork,
         ):
             assert c.scalar(select(func.count()).select_from(model)) == 0

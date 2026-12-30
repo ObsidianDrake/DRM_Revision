@@ -7,6 +7,7 @@ from sqlalchemy import func, insert, select
 from app.core.errors import Problem
 
 from .models import RevisionFile, RevisionFileChunk
+from .preview_index import index_file
 
 BLOCK_BYTES = 512 * 1024
 
@@ -27,12 +28,21 @@ def store_file(conn, revision_id, name, stream, size, checksum):
     file_id = result.inserted_primary_key[0]
     digest = sha256(first)
     written = len(first)
-    for number, data in enumerate(iter(lambda: stream.read(BLOCK_BYTES), b""), 1):
-        conn.execute(
-            insert(RevisionFileChunk.__table__).values(file_id=file_id, chunk_no=number, data=data)
-        )
-        digest.update(data)
-        written += len(data)
+
+    def stored_blocks():
+        nonlocal written
+        yield first
+        for number, data in enumerate(iter(lambda: stream.read(BLOCK_BYTES), b""), 1):
+            conn.execute(
+                insert(RevisionFileChunk.__table__).values(
+                    file_id=file_id, chunk_no=number, data=data
+                )
+            )
+            digest.update(data)
+            written += len(data)
+            yield data
+
+    index_file(conn, file_id, stored_blocks())
     if written != size or digest.digest() != checksum:
         raise ValueError("File changed while storing the original")
 

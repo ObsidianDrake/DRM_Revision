@@ -110,6 +110,26 @@ class RevisionFileChunk(Base):
     )
 
 
+class RevisionFileSpan(Base):
+    """One seek point per bounded window, including continuations of long lines."""
+
+    __tablename__ = "revision_file_spans"
+    file_id = Column(ID, primary_key=True, autoincrement=False)
+    first_row = Column(ID, primary_key=True, autoincrement=False)
+    last_row = Column(ID, nullable=False)
+    first_line = Column(ID, nullable=False)
+    last_line = Column(ID, nullable=False)
+    byte_offset = Column(ID, nullable=False)
+    byte_count = Column(Integer, nullable=False)
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["file_id"], ["revision_files.id"], name="fk_span_file", ondelete="CASCADE"
+        ),
+        Index("ix_span_line", "file_id", "last_line", "first_row"),
+        OPTIONS,
+    )
+
+
 class RevisionTool(Base):
     __tablename__ = "revision_tools"
     revision_id = Column(ID, primary_key=True, autoincrement=False)

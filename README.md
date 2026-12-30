@@ -17,7 +17,7 @@ DRM_Revision 管理每個 Project 的多次 DRM 改版。**匯入一份新的 CP
 
 ## 啟動
 
-首次升級至 `rev_0002` 時，請先備份並執行 `make migrate` 和 `make check-db`，新增原檔分塊表。既有原檔無須重傳。已完成升級的環境，在專案根目錄執行以下指令。
+既有工作區升級至 `rev_0003` 前，請停止服務、備份資料庫，依[升級步驟](docs/DEPLOYMENT.md#既有資料庫升級)執行 `make migrate` 和 `make check-db`。已保存的 CPreport 和 JSON 會在首次預覽時自動建立行號索引，無須重傳。已完成升級的環境，在專案根目錄執行以下指令。
 
 ```sh
 make run
@@ -49,13 +49,13 @@ make run
 
 1. 點「匯入 CPreport / JSON」，選 Alpha，在 Project 欄位輸入新名稱，填寫 Tool One／Tool Two 到期日。選取 [DRM.Diff.CPreport](samples/DRM.Diff.CPreport) 後按一次「匯入」，系統會一起建立 Project 和第一筆 Revision，包含 6 筆異動。
 2. 再按側欄同一個匯入按鈕，沿用帶入的 Project，填寫到期日並匯入 [DRM.Next.CPreport](samples/DRM.Next.CPreport)。第二版共 3 筆。重送完全相同的檔案可開啟原版本。
-3. 用側欄或 Revision 選單切換版本，點 M3.L.0.T 可在 Inline 與 Split 間切換。點右上角檔名可預覽原始報表，在預覽視窗按「下載原檔」才會下載完整檔案。
+3. 用側欄或 Revision 選單切換版本，點 M3.L.0.T 可在 Inline 與 Split 間切換。點右上角檔名可[連續捲動原始報表](docs/REVISION_WORKSPACE.md#預覽與下載原檔)、拖曳至檔尾，或輸入行號按 Enter 跳轉。按「下載原檔」才會下載完整檔案。
 
 ![DRM 改版工作區](docs/images/revision-workspace.png)
 
 ## 編輯 Rule 工作表
 
-升級 Step 6 時，在專案根目錄重新執行 `make run` 建置前端並啟動新版後端。若原服務仍在執行，先停止舊程序。沿用已升級至 `rev_0002` 的工作區，無須重建資料庫或重新匯入。
+升級 Step 6 時，在專案根目錄重新執行 `make run` 建置前端並啟動新版後端。若原服務仍在執行，先停止舊程序。沿用已升級至 `rev_0003` 的工作區，無須重建資料庫或重新匯入。
 
 1. 開啟 Project，選擇未封存的 Revision，包含從舊 SQLite 遷移的 Legacy 版本。點 Rule Name 可檢視原文及 Inline／Split 差異。
 2. 在對應的 EDA 工具欄輸入 Owner。每次有效變更立即排入儲存，使用輸入法時等組字完成才送出。選擇 Status、勾選 QA 或 Review 時立即送出。每位 Owner 有獨立的判定與 QA，每種工具只有一份 Review。

@@ -6,7 +6,7 @@
 
 **一條異動只存一份原文，每個工具各自判定與 Review。** 例如 Alpha 的 Rule A 可能要做四份 Owner 判定，但只有兩份 Review。打開前一次 Revision，仍會看到當次的原文、工具、期限和判定。〔OK-10、OK-12～OK-17、R1～R7〕
 
-本次從空白 Schema 設計。公司使用中的 Legacy 是需要完整對照的資料來源。實作由 [Alembic rev_0001](../backend/migrations/versions/rev_0001.py) 起始。既有 Revision 工作區可執行 `make migrate` 更新至 [rev_0002](../backend/migrations/versions/rev_0002.py)。框架預覽資料庫不納入遷移。〔2026-12-22 專案指示、OK-01、OK-03、OK-63〕
+本次從空白 Schema 設計。公司使用中的 Legacy 是需要完整對照的資料來源。實作由 [Alembic rev_0001](../backend/migrations/versions/rev_0001.py) 起始。既有 Revision 工作區可執行 `make migrate` 更新至 [rev_0003](../backend/migrations/versions/rev_0003.py)。框架預覽資料庫不納入遷移。〔2026-12-22 專案指示、OK-01、OK-03、OK-63〕
 
 ## 1. 核心關係
 
@@ -20,6 +20,7 @@ erDiagram
     revisions ||--o| project_heads : current
     revisions ||--o{ revision_files : retains
     revision_files ||--o{ revision_file_chunks : continues
+    revision_files ||--o{ revision_file_spans : indexes
     revisions ||--|{ revision_tools : snapshots
     tools ||--o{ revision_tools : identifies
     revisions ||--o{ rule_changes : lists

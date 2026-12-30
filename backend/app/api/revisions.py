@@ -14,7 +14,7 @@ from app.core.errors import Problem
 from app.database.files import read_file
 from app.database.models import RevisionFile
 from app.revisions import catalog, editing, importing, queries
-from app.revisions.preview import preview
+from app.revisions.preview import indexed_preview, preview
 
 from .dependencies import session
 
@@ -134,11 +134,17 @@ def preview_file(
     revision_id: int,
     file_id: int,
     response: Response,
-    offset: int = Query(0, ge=0),
+    offset: Optional[int] = Query(None, ge=0),
+    row: Optional[int] = Query(None, ge=1, le=2**63 - 1),
+    line: Optional[int] = Query(None, ge=1, le=2**63 - 1),
     db: Session = Depends(session),
 ):
     response.headers["Cache-Control"] = "no-store"
-    return preview(db, revision_id, file_id, offset)
+    if sum(value is not None for value in (offset, row, line)) > 1:
+        raise Problem(422, "invalid_position", "請只指定一種預覽位置")
+    if row is not None or line is not None:
+        return indexed_preview(db, revision_id, file_id, row, line)
+    return preview(db, revision_id, file_id, offset or 0)
 
 
 @router.get("/revisions/{revision_id}/files/{file_id}")

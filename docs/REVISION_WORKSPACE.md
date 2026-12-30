@@ -52,9 +52,11 @@ make run CONFIG=config.yml
 
 點工作區右上角的檔名，或窄螢幕上的預覽圖示，即可在對話框檢視該版上傳的 CPreport 或 JSON 原文。可切換「自動換行」，也可用 Esc、右上角的關閉按鈕或點選灰色背景返回工作表。按「下載原檔」會下載整份原始檔案。
 
-預覽每次向伺服器讀取最多 64 KiB 原文。每個畫面只排版一段，最多 16,384 個 UTF-16 編碼單位或 512 個換行，以先達到的限制為準。「自動換行」產生的視覺換行不計入。系統會保留跨段的中文字、代理對與 CRLF。
+在原文區上下捲動或拖曳捲軸即可閱讀整份報表。點入原文區後可用 Home、End 直接到開頭或結尾。右下角會顯示目前行號與總行數，在「行號」輸入數字按 Enter 或點旁邊的箭頭，即可跳到該行並以底色標示。
 
-用「上一段」和「下一段」瀏覽。瀏覽器先使用當前資料，讀到邊界才請求下一批。往回翻時依位置重新取得舊資料，避免累積整份報表。關閉視窗會取消未完成的讀取。若預覽回應異常過大，或舊版附件無法以 UTF-8 顯示，可下載原檔。
+預覽每次最多讀取 64 KiB 原文，接近邊界會預讀相鄰內容。畫面只排版可見範圍與前後的緩衝區，瀏覽器的 Ctrl+F 和文字選取範圍限於已排版的原文。需要搜尋整份檔案時可下載原檔。超長單行會拆成多個顯示列並沿用同一行號，關閉「自動換行」後可以水平捲動各列。原始換行與 UTF-8 文字會完整保留。
+
+新匯入的檔案會同時建立行號索引。[升級](DEPLOYMENT.md#既有資料庫升級)後首次預覽舊檔會自動補建索引，無須重傳。關閉視窗會取消瀏覽器未完成的讀取。若載入失敗可按「重試」，舊版附件無法以 UTF-8 顯示時仍可下載。
 
 ![合成報表預覽與下載原檔按鈕](images/report-preview.png)
 
@@ -157,7 +159,7 @@ python3.9 scripts/import_revision.py samples/DRM.Next.CPreport --base http://127
 | POST `/imports` | 以 application/octet-stream 傳一次原檔。查詢參數為 filename 和 target 的 JSON 字串。回傳 project_id、revision_id、duplicate |
 | GET `/projects/{id}/revisions` | 目前版本與完整版本清單 |
 | GET `/revisions/{rid}`、GET `/revisions/{rid}/files/{fid}` | 版本摘要、工具快照、期限、警告與原檔下載 |
-| GET `/revisions/{rid}/files/{fid}/preview` | 以原檔位元組位置 `offset` 讀取預覽，預設從 0 開始。回傳 `text` 與下一段的 `next_offset`，末段為 `null`。 |
+| GET `/revisions/{rid}/files/{fid}/preview` | `row` 依顯示列讀取，`line` 依原始行號讀取，皆從 1 開始。回傳 `rows`、`first_row`、`first_line`、`total_rows`、`total_lines`。每批最多 2,048 列或 64 KiB。舊版 `offset` 以位元組定位，預設 0，仍回傳 `text`、`next_offset`。三種參數擇一使用。 |
 | GET `/revisions/{rid}/changes` | offset、limit（1～200）、q、change_type、tool_id、status 依需求篩選。可重複指定 `tool_id`，任一指定工具符合狀態就計入，分頁前先過濾。回傳的 work 保留完整歷史關聯。 |
 | GET `/revisions/{rid}/changes/{cid}` | Old、New、來源位置、註記和各工具工作 |
 | PATCH `/revisions/{rid}/work/{wid}` | 欄位、版本與新值，依下方規則指定位置 |
@@ -182,7 +184,7 @@ target 範例如下。Node、node_version 與工具 ID 請依實際查詢結果�
 
 | 目錄 | 分工 |
 | --- | --- |
-| [database](../backend/app/database/) 與 [migrations](../backend/migrations/) | 26 張業務表、rev_0002 分塊儲存、revision_schema_version 結構檢查與建庫鎖 |
+| [database](../backend/app/database/) 與 [migrations](../backend/migrations/) | 27 張應用表、分塊儲存與 rev_0003 預覽索引、revision_schema_version 結構檢查與建庫鎖 |
 | [runtime](../backend/app/runtime/) | CLI、動態埠、Traefik 註冊與服務啟動 |
 | [legacy](../backend/app/legacy/) | 靜態來源、欄位轉換、逐版交易、對帳、命令列 |
 | [revisions](../backend/app/revisions/) | 設定、匯入、清單與明細、工作編輯及稽核 |

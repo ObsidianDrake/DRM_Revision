@@ -1,7 +1,7 @@
 from app.database import models as m
 from app.database.files import BLOCK_BYTES
 from app.revisions.preview import PAGE_BYTES
-from sqlalchemy import update
+from sqlalchemy import delete, update
 
 from .uploads import RAW, params, upload
 
@@ -55,6 +55,7 @@ def test_old_inline_file_and_non_text_attachment(api, engine):
 
     def replace_inline(raw):
         with engine.begin() as conn:
+            conn.execute(delete(m.RevisionFileSpan).where(m.RevisionFileSpan.file_id == file_id))
             conn.execute(
                 update(m.RevisionFile)
                 .where(m.RevisionFile.id == file_id)
@@ -68,4 +69,5 @@ def test_old_inline_file_and_non_text_attachment(api, engine):
         response = api.get(path + "/preview")
         assert response.status_code == 422
         assert response.json()["error"]["code"] == "preview_unavailable"
+        assert api.get(path + "/preview?row=1").status_code == 422
         assert api.get(path).content == raw
