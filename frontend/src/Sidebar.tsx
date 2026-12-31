@@ -1,10 +1,9 @@
-import { useEffect, useState, Fragment, type ReactNode } from 'react'
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import {
   ArrowDownAZ,
   ArrowUpAZ,
   ChevronRight,
   Database,
-  FileSpreadsheet,
   Folder,
   FolderOpen,
   ListOrdered,
@@ -46,13 +45,28 @@ export function Sidebar({
   setSortMode,
 }: Props) {
   const [expanded, setExpanded] = useState<Set<string>>(new Set())
+  const [revisionsOpen, setRevisionsOpen] = useState(true)
   const [selected, setSelected] = useState<string>()
   const [search, setSearch] = useState('')
   const [hiddenMatches, setHiddenMatches] = useState<Set<string>>(new Set())
+  // The catalog remounts on navigation, and collapsing removes the sticky header.
+  const revealProject = useCallback(
+    (button: HTMLButtonElement | null) => {
+      const viewport = button?.closest('nav')?.getBoundingClientRect()
+      if (!button || !viewport) return
+      const row = button.getBoundingClientRect()
+      const bottom = row.bottom + (revisionsOpen ? row.height : 0)
+      if (row.top < viewport.top || bottom > viewport.bottom) {
+        button.scrollIntoView({ block: revisionsOpen ? 'center' : 'nearest' })
+      }
+    },
+    [revisionsOpen],
+  )
   useEffect(() => {
     if (nodeId) {
       setExpanded((old) => new Set(old).add(nodeId))
       setSelected(nodeId)
+      setRevisionsOpen(true)
       setSearch('')
     }
   }, [nodeId, active])
@@ -143,19 +157,29 @@ export function Sidebar({
               </button>
               {open && (
                 <div className="projects">
-                  {n.projects.map((p) => (
-                    <Fragment key={p.id}>
-                      <button
-                        title={p.name}
-                        aria-current={active === p.id ? 'page' : undefined}
-                        onClick={() => go(p.id)}
-                      >
-                        <FileSpreadsheet />
-                        <span>{p.name}</span>
-                      </button>
-                      {active === p.id && revisions}
-                    </Fragment>
-                  ))}
+                  {n.projects.map((p) => {
+                    const current = active === p.id
+                    const showRevisions = current && revisionsOpen
+                    return (
+                      <div key={p.id}>
+                        <button
+                          ref={current ? revealProject : undefined}
+                          className="project"
+                          title={p.name}
+                          aria-current={current ? 'page' : undefined}
+                          aria-expanded={showRevisions}
+                          onClick={() => {
+                            if (current) setRevisionsOpen((shown) => !shown)
+                            else go(p.id)
+                          }}
+                        >
+                          <ChevronRight className={showRevisions ? 'rotated' : ''} />
+                          <span>{p.name}</span>
+                        </button>
+                        {showRevisions && revisions}
+                      </div>
+                    )
+                  })}
                 </div>
               )}
             </div>

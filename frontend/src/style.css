@@ -252,6 +252,7 @@ nav button {
   font-weight: 600;
 }
 .node svg:first-child,
+.project svg:first-child,
 .breadcrumb svg:not(:first-child) {
   width: 14px;
   color: #8995a9;
@@ -277,6 +278,17 @@ nav button {
 .projects button {
   color: #526078;
   font-size: 13px;
+}
+.projects .project[aria-expanded='true'] {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+.projects .project[aria-current] svg {
+  color: inherit;
+}
+.projects .rev-links button {
+  scroll-margin-top: 38px;
 }
 .projects button[aria-current] {
   background: #e3ebff;

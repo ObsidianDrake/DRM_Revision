@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { project } from './work-fixture'
 
 const divider = (page: Page) => page.getByRole('separator', { name: '調整側欄寬度' })
 
@@ -7,6 +8,55 @@ async function startDrag(page: Page) {
   await page.mouse.move(bar.x + bar.width / 2, 300)
   await page.mouse.down()
 }
+
+test('collapsing a long revision list keeps the project visible and preserves the worksheet', async ({
+  page,
+}) => {
+  await page.route('**/api/v1/projects/*/revisions', async (route) => {
+    const response = await route.fetch()
+    const data = await response.json()
+    const [original] = data.revisions
+    data.revisions.unshift(
+      ...Array.from({ length: 50 }, (_, i) => ({
+        ...original,
+        id: String(10000 + i),
+        to_label: 'Version ' + i,
+      })),
+    )
+    data.current = data.revisions[0].id
+    await route.fulfill({ response, json: data })
+  })
+  const { revision_id } = await project(page)
+  const url = page.url()
+  const nav = page.getByRole('navigation', { name: '專案列表' })
+  const current = nav.locator('.project[aria-current]')
+  const links = nav.locator('.rev-links button')
+  await page.getByLabel('搜尋 Rule').fill('PAD')
+  await expect(page.locator('tbody tr')).toHaveCount(1)
+  await expect(links).toHaveCount(51)
+  await links.nth(35).scrollIntoViewIfNeeded()
+  await expect(current).toBeInViewport()
+  await current.click()
+  await expect(links).toHaveCount(0)
+  await expect(current).toBeInViewport()
+  await expect(current).toHaveAttribute('aria-expanded', 'false')
+  await expect(current).toHaveAttribute('aria-current', 'page')
+  await expect(page).toHaveURL(url)
+  await expect(page.locator('#revision')).toHaveValue(revision_id)
+  await expect(page.getByLabel('搜尋 Rule')).toHaveValue('PAD')
+
+  await page.getByLabel('搜尋專案').fill('Workspace')
+  await current.press('Enter')
+  await expect(current).toHaveAttribute('aria-expanded', 'true')
+  await expect(links.last()).toHaveAttribute('aria-current', 'page')
+  await current.press('Space')
+  await expect(links).toHaveCount(0)
+  await page.getByLabel('搜尋專案').clear()
+  await current.click()
+  await expect(links).toHaveCount(51)
+  await expect(page).toHaveURL(url)
+  await expect(page.locator('tbody tr')).toHaveCount(1)
+})
 
 test('sidebar follows the pointer, collapses and restores the preferred width', async ({
   page,
