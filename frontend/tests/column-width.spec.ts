@@ -1,5 +1,5 @@
 import { expect, test, type Locator } from '@playwright/test'
-import { field, project, saved, toolButton, toolButtons } from './work-fixture'
+import { edit, field, finishEditing, project, saved, toolButton, toolButtons } from './work-fixture'
 
 async function expectActionsPinned(grid: Locator, overflow = false) {
   await expect(grid.locator('thead th:last-child span')).toHaveText(['Note', '紀錄'])
@@ -57,6 +57,7 @@ test('a single tool fills the worksheet without a tool selector', async ({ page 
     await page.setViewportSize({ width, height: 900 })
     await expectToolLayout(grid, 'Tool One')
   }
+  await edit(page)
   await field(page, 'Tool One Review').check()
   await saved(page)
   await page.screenshot({ path: info.outputPath('single.png') })
@@ -88,6 +89,7 @@ test('buttons show only the selected tool, ignoring old multi-column widths', as
       }
     }
   }
+  await edit(page)
   await field(page, 'Tool Three 1st Owner').fill('Reviewer')
   await saved(page)
   await page.screenshot({ path: info.outputPath('three-tools.png') })
@@ -114,6 +116,7 @@ test('the pinned Note stays aligned when resizing the sidebar and switching tool
   await expectActionsPinned(grid, true)
   await sidebar.press('Home')
   await expectToolLayout(grid, 'Tool Two')
+  await edit(page)
   await field(page, 'Tool Two Review').check()
   await saved(page)
   await toolButton(page, 'Tool One').click()
@@ -131,6 +134,8 @@ test('mobile tool buttons wrap and keep rule filters when switching tools', asyn
     await button.click()
     await expect(page.locator('.compact-heading strong')).toHaveText([name])
     await expect(field(page, name + ' 1st Owner')).toBeVisible()
+    await edit(page)
+    await expect(finishEditing(page)).toBeInViewport({ ratio: 1 })
     await expect(page.locator('.rev-grid .work-cell')).toHaveCount(1)
     await expect(page.getByRole('button', { name: /^Modified/ })).toHaveAttribute(
       'aria-pressed',
@@ -147,6 +152,7 @@ test('returning before the other tool loads shows the latest saved work and shar
 }) => {
   await project(page)
   const owner = field(page, 'Tool One 1st Owner')
+  await edit(page)
   await owner.fill('Latest')
   await saved(page)
   await field(page, 'Note').click()

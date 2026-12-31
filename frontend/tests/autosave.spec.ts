@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
-import { field, project, saved, toolButton } from './work-fixture'
+import { edit, field, finishEditing, project, saved, toolButton } from './work-fixture'
 
 const owner = (page: Page) => field(page, 'Tool One 1st Owner')
 const state = (page: Page) => page.locator('.rev-pages .work-feedback')
@@ -18,10 +18,73 @@ async function changes(page: Page, rid: string, fieldName: string) {
     .map((e) => e.new)
 }
 
+test('the worksheet starts locked and writes immediately only while editing', async ({ page }) => {
+  const { revision_id } = await project(page)
+  const writes: string[] = []
+  page.on('request', (request) => {
+    if (request.method() === 'PATCH') writes.push(request.url())
+  })
+  const openNote = field(page, 'Note')
+  const note = page.getByRole('dialog').getByRole('textbox', { name: 'Note' })
+  const review = field(page, 'Tool One Review')
+  await expect(state(page)).toHaveText('唯讀')
+  await expect(owner(page)).not.toBeEditable()
+  await expect(field(page, 'Tool One 1st Status')).toBeDisabled()
+  await expect(field(page, 'Tool One 1st QA')).toBeDisabled()
+  await expect(field(page, 'Tool One 2nd Owner 需求')).toBeDisabled()
+  await expect(review).toBeDisabled()
+  await owner(page).pressSequentially('oops')
+  await expect(owner(page)).toHaveValue('')
+  await openNote.click()
+  await expect(note).not.toBeEditable()
+  await page.keyboard.press('Escape')
+  await field(page, '修改紀錄').click()
+  await expect(page.getByRole('dialog', { name: '修改紀錄' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await page.getByLabel('搜尋 Rule').fill('M3.L.0.T')
+  await expect(page.locator('tbody tr')).toHaveCount(1)
+  await edit(page)
+  await expect(owner(page)).toBeEditable()
+  expect(writes).toHaveLength(0)
+  await owner(page).fill('First')
+  await saved(page)
+  await expect(owner(page)).toBeFocused()
+  expect(await changes(page, revision_id, 'owner_label')).toEqual(['First'])
+  await openNote.click()
+  await note.fill('僅供測試')
+  await saved(page)
+  expect(await changes(page, revision_id, 'note')).toEqual(['僅供測試'])
+  await page.keyboard.press('Escape')
+  await finishEditing(page).click()
+  await expect(state(page)).toHaveText('唯讀')
+  await expect(owner(page)).not.toBeEditable()
+  await expect(review).toBeDisabled()
+  await expect(page.getByLabel('搜尋 Rule')).toHaveValue('M3.L.0.T')
+  await openNote.click()
+  await expect(note).toHaveValue('僅供測試')
+  await expect(note).not.toBeEditable()
+  await page.keyboard.press('Escape')
+  expect(writes).toHaveLength(2)
+  await edit(page)
+  await owner(page).fill('Second')
+  await saved(page)
+  await toolButton(page, 'Tool Two').click()
+  await expect(field(page, 'Tool Two 1st Owner')).not.toBeEditable()
+  await toolButton(page, 'Tool One').click()
+  await expect(owner(page)).not.toBeEditable()
+  await expect(owner(page)).toHaveValue('Second')
+  await edit(page)
+  await page.reload()
+  await expect(owner(page)).not.toBeEditable()
+  await expect(owner(page)).toHaveValue('Second')
+  expect(writes).toHaveLength(3)
+})
+
 test('rapid input stays editable, writes every version in order and lets other fields commit', async ({
   page,
 }) => {
   const { revision_id } = await project(page)
+  await edit(page)
   const hold = Promise.withResolvers<void>()
   const sent: [string | null, number][] = []
   await page.route('**/work/*', async (route) => {
@@ -39,6 +102,7 @@ test('rapid input stays editable, writes every version in order and lets other f
     await expect(owner(page)).toBeFocused()
     await expect(owner(page)).toHaveValue('A')
     await expect(state(page)).toHaveText('儲存中')
+    await expect(finishEditing(page)).toBeDisabled()
     expect(await guarded(page)).toBe(true)
     await expect(toolButton(page, 'Tool Two')).toBeDisabled()
     const review = field(page, 'Tool One Review')
@@ -54,6 +118,7 @@ test('rapid input stays editable, writes every version in order and lets other f
     hold.resolve()
   }
   await saved(page)
+  await expect(finishEditing(page)).toBeEnabled()
   expect(sent).toEqual([
     ['A', 1],
     ['AB', 2],
@@ -76,6 +141,7 @@ test('Chrome IME composition sends only confirmed owner and multiline note text'
   page,
 }) => {
   const { revision_id } = await project(page)
+  await edit(page)
   const client = await page.context().newCDPSession(page)
   const compose = (text: string) =>
     client.send('Input.imeSetComposition', {
@@ -92,6 +158,7 @@ test('Chrome IME composition sends only confirmed owner and multiline note text'
   await compose('ㄓ')
   await compose('ㄓㄨㄥ')
   await expect(state(page)).toHaveText('組字中')
+  await expect(finishEditing(page)).toBeDisabled()
   expect(await guarded(page)).toBe(true)
   expect(payloads).toHaveLength(0)
   await confirm('中')
@@ -122,11 +189,13 @@ test('offline drafts can continue, navigation is guarded and retry preserves the
   context,
 }) => {
   const { revision_id } = await project(page)
+  await edit(page)
   const url = page.url()
   await context.setOffline(true)
   try {
     await owner(page).fill('Before')
     await expect(state(page)).toContainText('儲存失敗')
+    await expect(finishEditing(page)).toBeDisabled()
     await owner(page).fill('After')
     await expect(owner(page)).toHaveValue('After')
     expect(await guarded(page)).toBe(true)
@@ -150,6 +219,7 @@ test('lost acknowledgement cannot duplicate an audit event or overwrite silently
   page,
 }) => {
   const { revision_id } = await project(page)
+  await edit(page)
   await page.route(
     '**/work/*',
     async (route) => {
@@ -164,6 +234,7 @@ test('lost acknowledgement cannot duplicate an audit event or overwrite silently
   await owner(page).fill('Next')
   await page.getByRole('button', { name: '重試' }).click()
   await expect(state(page)).toContainText('編輯衝突')
+  await expect(finishEditing(page)).toBeDisabled()
   await expect(page.getByRole('alert')).toContainText('資料庫 Committed')
   await expect(page.getByRole('alert')).toContainText('我的輸入 Next')
   await page.getByText('重新送出我的值').click()
@@ -176,9 +247,11 @@ test('repeated tab conflicts require a fresh choice and submit only the compared
   context,
 }) => {
   const { revision_id } = await project(page)
+  await edit(page)
   const other = await context.newPage()
   await other.goto(page.url())
   await expect(owner(other)).toHaveValue('')
+  await edit(other)
   const hold = Promise.withResolvers<void>()
   await page.route(
     '**/work/*',
@@ -216,6 +289,7 @@ test('rapid status changes and checkbox toggles remain independent on the same o
   page,
 }) => {
   const { revision_id } = await project(page)
+  await edit(page)
   const hold = Promise.withResolvers<void>()
   const first: string[] = []
   await page.route('**/work/*', async (route) => {
@@ -247,6 +321,7 @@ test('closing notes waits for every outstanding change and the browser warns bef
   page,
 }) => {
   const { revision_id } = await project(page)
+  await edit(page)
   await field(page, 'Note').click()
   const dialog = page.getByRole('dialog')
   const note = dialog.getByLabel('Note', { exact: true })
@@ -303,6 +378,7 @@ test('large revision keeps the edited rule across pagination, search and reload'
   await expect(footer).toContainText('51–100 / 3000')
   const row = page.locator('tbody tr').filter({ hasText: 'Demo.0050' })
   const name = row.getByLabel('Tool One 1st Owner', { exact: true })
+  await edit(page)
   await name.pressSequentially('ABC')
   await saved(page)
   await expect(name).toBeFocused()
@@ -310,6 +386,7 @@ test('large revision keeps the edited rule across pagination, search and reload'
   await saved(page)
   await page.getByLabel('上一頁').click()
   await expect(footer).toContainText('1–50 / 3000')
+  await expect(finishEditing(page)).toBeEnabled()
   await expect(page.getByLabel('Tool One 1st Owner', { exact: true }).first()).toHaveValue('')
   await page.reload()
   await page.getByLabel('搜尋 Rule').fill('Demo.0050')

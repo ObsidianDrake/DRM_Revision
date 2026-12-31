@@ -37,6 +37,26 @@
   color: var(--muted);
   margin-left: auto;
 }
+.work-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  flex: 1 1 264px;
+  max-width: 354px;
+  min-width: 0;
+  margin-left: auto;
+}
+.work-actions .work-edit {
+  flex: none;
+  width: 104px;
+  height: 36px;
+  padding: 0 10px;
+  font-size: 13px;
+}
+.work-edit.outline {
+  color: var(--blue);
+}
 .work-filters select {
   height: 36px;
   border: 1px solid #d4dce8;

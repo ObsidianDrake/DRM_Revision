@@ -9,6 +9,9 @@ export const toolButtons = (page: Page) => page.getByRole('group', { name: 'EDA 
 export const toolButton = (page: Page, name: string) =>
   toolButtons(page).getByRole('button', { name, exact: true })
 
+export const edit = (page: Page) => page.getByRole('button', { name: '編輯', exact: true }).click()
+export const finishEditing = (page: Page) => page.getByRole('button', { name: '結束編輯' })
+
 type Layout = { toolCount?: number; allowSecond?: boolean; report?: Buffer; visibleRows?: number }
 
 export async function project(page: Page, options: Layout = {}) {

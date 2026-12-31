@@ -43,6 +43,7 @@ export function useWorkGuard() {
 export type Guard = ReturnType<typeof useWorkGuard>
 export const EditContext = createContext<{
   rid: string
+  readOnly: boolean
   track: Track
   invalidate: (field: string, value: Value) => void
 } | null>(null)
@@ -68,7 +69,7 @@ async function patch<T extends Value>(rid: string, target: Target, value: T, ver
 }
 
 export function useField<T extends Value>(target: Target, initial: T, version: number) {
-  const { rid, track, invalidate } = useContext(EditContext)!
+  const { rid, readOnly, track, invalidate } = useContext(EditContext)!
   const id = useId()
   const [value, setValue] = useState(initial)
   const [phase, setPhase] = useState<Phase>()
@@ -89,12 +90,14 @@ export function useField<T extends Value>(target: Target, initial: T, version: n
   })
 
   function commit(next: T) {
+    if (readOnly) return
     setValue(next)
     queue.enqueue(next)
   }
 
   return {
     value,
+    readOnly,
     setValue,
     commit,
     queue,
@@ -119,7 +122,10 @@ type TextTarget =
   | { change: string; field: 'note' }
 
 export function useTextField(target: TextTarget, initial: string | null, version: number) {
-  const { queue, setValue, value, issue } = useField(target, initial, version)
+  const { queue, setValue, value, issue, readOnly } = useField(target, initial, version)
+  const flush = () => queue.flush()
+  // Keep the field's acknowledged version, but detach edit and IME handlers while viewing.
+  if (readOnly) return { issue, flush, input: { value: value ?? '' } }
   const normalize = (text: string) => (target.field === 'owner' ? text.trim() || null : text)
 
   function input(text: string) {
@@ -131,7 +137,7 @@ export function useTextField(target: TextTarget, initial: string | null, version
 
   return {
     issue,
-    flush: () => queue.flush(),
+    flush,
     input: {
       value: value ?? '',
       onCompositionStart: () => queue.beginComposition(),

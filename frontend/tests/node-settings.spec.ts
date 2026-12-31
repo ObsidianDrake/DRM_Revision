@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { field, project, saved, toolButton, toolButtons } from './work-fixture'
+import { edit, field, project, saved, toolButton, toolButtons } from './work-fixture'
 
 async function settings(page: Page) {
   await page.getByRole('button', { name: '設定', exact: true }).click()
@@ -28,6 +28,7 @@ test('disabling a tool hides its existing column, deadline and status matches wi
   await expect(heading).toHaveText(['Tool One'])
   await expect(deadline).toBeVisible()
   await toolButton(page, 'Tool Two').click()
+  await edit(page)
   await targetStatus.selectOption('1')
   await saved(page)
   await toggle(false)

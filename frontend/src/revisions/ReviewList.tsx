@@ -1,10 +1,12 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
+  Check,
   ChevronLeft,
   ChevronRight,
   FileDiff,
   FileText,
   ListFilter,
+  PencilLine,
   Search,
   CalendarDays,
   LoaderCircle,
@@ -77,7 +79,8 @@ function Rows({
   guard: Guard
 }) {
   const rid = summary.id
-  const readOnly = summary.archived
+  const [editing, setEditing] = useState(false)
+  const readOnly = summary.archived || !editing
   const [toolId, setToolId] = useState<string>()
   const tool = visibleTools.find((t) => t.id === toolId) ?? visibleTools[0]
   const [status, setStatus] = useState('')
@@ -89,13 +92,14 @@ function Rows({
   const edits = useMemo(
     () => ({
       rid,
+      readOnly,
       track,
       invalidate: (field: string, value: unknown) => {
         if ((field === 'second' && value === 'required') || (field === 'status' && status))
           invalidate(true)
       },
     }),
-    [rid, track, status],
+    [rid, readOnly, track, status],
   )
   const [kind, setKind] = useState('')
   const [search, setSearch] = useState('')
@@ -153,6 +157,7 @@ function Rows({
                 disabled={blocked}
                 onClick={() => {
                   if (tool.id === t.id) return
+                  setEditing(false)
                   // A quick switch back must not mount fields from the pre-edit list response.
                   setRefresh((n) => n + 1)
                   scroll.current = undefined
@@ -206,19 +211,33 @@ function Rows({
             </select>
           </div>
         )}
-        <div className="search">
-          <Search />
-          <input
-            type="search"
-            disabled={blocked}
-            aria-label="搜尋 Rule"
-            placeholder="搜尋 Rule Name"
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value)
-              setOffset(0)
-            }}
-          />
+        <div className="work-actions">
+          <div className="search">
+            <Search />
+            <input
+              type="search"
+              disabled={blocked}
+              aria-label="搜尋 Rule"
+              placeholder="搜尋 Rule Name"
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value)
+                setOffset(0)
+              }}
+            />
+          </div>
+          {!summary.archived && (
+            <button
+              type="button"
+              className={'work-edit ' + (editing ? 'primary' : 'outline')}
+              disabled={blocked}
+              title={editing ? '結束編輯並回到唯讀模式' : '開始編輯，變更會即時儲存'}
+              onClick={() => setEditing(!editing)}
+            >
+              {editing ? <Check /> : <PencilLine />}
+              {editing ? '結束編輯' : '編輯'}
+            </button>
+          )}
         </div>
       </div>
       <div className="rev-grid" ref={grid}>
@@ -265,7 +284,7 @@ function Rows({
       </div>
       <div className="rev-pages">
         <EditStatus phase={phase} readOnly={readOnly} />
-        <small>{readOnly ? '點選 Rule 檢視完整描述' : '變更會自動儲存'}</small>
+        <small>{readOnly ? '點選 Rule 檢視完整描述' : '變更會即時儲存'}</small>
         <span>
           {data?.total ? offset + 1 : 0}–{offset + (data?.items.length || 0)} / {data?.total ?? '…'}
         </span>

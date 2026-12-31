@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { test, expect, type Page } from '@playwright/test'
-import { field, project, saved, toolButton, toolButtons } from './work-fixture'
+import { edit, field, project, saved, toolButton, toolButtons } from './work-fixture'
 
 async function changePath(page: Page, rid: string, rule = 'M3.L.0.T') {
   const path = './api/v1/revisions/' + rid + '/changes'
@@ -19,6 +19,7 @@ test('two tools use independent owner positions, status, QA and review with filt
   ).toBeTruthy()
   const name = field(page, 'Tool One 1st Owner')
   const status = field(page, 'Tool One 1st Status')
+  await edit(page)
   await name.fill('  測試者  ')
   await name.press('Enter')
   await saved(page)
@@ -39,6 +40,7 @@ test('two tools use independent owner positions, status, QA and review with filt
   await saved(page)
   await toolButton(page, 'Tool Two').click()
   await expect(name).toHaveCount(0)
+  await edit(page)
   await field(page, 'Tool Two 2nd Owner 需求').selectOption('none')
   await expect(field(page, 'Tool Two 2nd Owner 需求')).toBeEnabled()
   await saved(page)
@@ -75,6 +77,7 @@ test('two tools use independent owner positions, status, QA and review with filt
   await toolButton(page, 'Tool One').click()
   await expect(second).toBeVisible()
   await expect(field(page, 'Tool Two Review')).toHaveCount(0)
+  await edit(page)
   await field(page, 'Tool One 2nd Status').selectOption('4')
   await expect(page.getByText('沒有符合的 Rule')).toBeVisible()
 })
@@ -87,6 +90,8 @@ test('the grid shows saved notes immediately and supports clearing and rewriting
   await expect(page.getByLabel(/2nd Owner/)).toHaveCount(0)
   await expect(toolButtons(page)).toHaveCount(0)
   const open = field(page, 'Note')
+  await expect(open).toHaveText('—')
+  await edit(page)
   await expect(open).toHaveText('新增 Note')
   await open.click()
   const dialog = page.getByRole('dialog')
@@ -104,6 +109,7 @@ test('the grid shows saved notes immediately and supports clearing and rewriting
   await expect(dialog).toHaveCount(0)
   await expect(open).toHaveText('新增 Note')
   await page.reload()
+  await edit(page)
   await expect(open).toHaveText('新增 Note')
   await open.click()
   await expect(note).toHaveValue('')
@@ -163,6 +169,7 @@ test('the preview counts whole characters and adds an ellipsis only after the tw
   page,
 }) => {
   await project(page)
+  await edit(page)
   const open = field(page, 'Note')
   const editor = page.getByRole('dialog').getByRole('textbox', { name: 'Note' })
   const twenty = '一二三四五六七八九十一二三四五六七八九👩‍💻'
@@ -191,6 +198,7 @@ test('comments stay out of the UI and a shortened note opens at its full current
   ).toBeTruthy()
   await page.reload()
   await expect(open).toHaveText(body.slice(0, 20) + '…')
+  await edit(page)
   await open.click()
   const note = dialog.getByRole('textbox', { name: 'Note' })
   await expect(note).toHaveValue(body)
@@ -219,6 +227,8 @@ test('version conflict retains both values until the editor chooses a resolution
   await tab.goto(page.url())
   const owner = 'Tool One 1st Owner'
   await expect(field(tab, owner)).toHaveValue('')
+  await edit(page)
+  await edit(tab)
   await field(page, owner).fill('First')
   await field(page, owner).press('Enter')
   await saved(page)
@@ -243,6 +253,7 @@ test('version conflict retains both values until the editor chooses a resolution
 
 test('failed PATCH keeps the note draft, blocks dismissal and can be retried', async ({ page }) => {
   await project(page)
+  await edit(page)
   await field(page, 'Note').click()
   const dialog = page.getByRole('dialog')
   await page.route(
@@ -276,6 +287,8 @@ test('legacy source keeps the badge and allows editing work and notes', async ({
   await page.reload()
   await expect(page.getByText('Legacy', { exact: true })).toBeVisible()
   const owner = field(page, 'Tool One 1st Owner')
+  await expect(owner).not.toBeEditable()
+  await edit(page)
   await expect(owner).toBeEditable()
   await owner.fill('New owner')
   await saved(page)
@@ -313,6 +326,7 @@ test('narrow screens and read-only snapshots', async ({ page }, info) => {
   })
   await page.reload()
   await expect(page.getByText('唯讀', { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: '編輯', exact: true })).toHaveCount(0)
   await expect(field(page, 'Tool One 1st Owner')).not.toBeEditable()
   await expect(field(page, 'Tool One 1st Status')).toBeDisabled()
   await expect(field(page, 'Tool One Review')).toBeDisabled()
@@ -366,6 +380,7 @@ test('a pending write blocks navigation and a later revision keeps its own work'
     { times: 1 },
   )
   const first = field(page, 'Tool One 1st Owner')
+  await edit(page)
   await first.fill('Example')
   await first.press('Enter')
   try {
@@ -386,12 +401,14 @@ test('a pending write blocks navigation and a later revision keeps its own work'
   await expect(toolButton(page, 'Tool Two')).toBeEnabled()
   await page.locator('#revision').selectOption(next.revision_id)
   await expect(first).toHaveValue('')
+  await expect(first).not.toBeEditable()
   await expect(field(page, 'Tool One Review')).not.toBeChecked()
   await toolButton(page, 'Tool Two').click()
   await expect(field(page, 'Tool Two 1st Owner')).toHaveValue('')
   await page.locator('#revision').selectOption(initial.revision_id)
   await expect(first).toHaveValue('Example')
   await expect(field(page, 'Tool One Review')).toBeChecked()
+  await edit(page)
   await first.clear()
   await first.press('Enter')
   await saved(page)
@@ -427,6 +444,7 @@ test('all four layouts hide disabled tools and retain the imported owner policy'
       await expect(page.getByLabel(/1st Owner$/)).toHaveCount(3)
       await expect(page.getByLabel(/2nd Owner 需求$/)).toHaveCount(allowSecond ? 3 : 0)
       await expect(page.locator('tbody .review-check')).toHaveCount(3)
+      await edit(page)
       if (allowSecond) {
         await field(page, 'Tool One 2nd Owner 需求').selectOption('required')
         await expect(field(page, 'Tool One 2nd Owner')).toBeEditable()
