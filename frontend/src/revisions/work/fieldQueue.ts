@@ -1,12 +1,13 @@
 import type { ApiError } from '../../api'
 
 type Result<T> = { value: T; version: number }
-export type Phase = 'composing' | 'saving' | 'failed' | 'conflict'
+export type Phase = 'composing' | 'draft' | 'saving' | 'failed' | 'conflict'
 
 // A field has one writer. Only a successful response advances the version, and
 // the head stays in the queue until that response arrives, including on failure.
 export class FieldQueue<T> {
   private pending: T[] = []
+  private draft?: { value: T }
   private running?: Promise<boolean>
   private confirmed: Result<T>
   private composing = false
@@ -29,6 +30,7 @@ export class FieldQueue<T> {
     if (this.composing) return 'composing'
     if (this.error) return this.current ? 'conflict' : 'failed'
     if (this.pending.length) return 'saving'
+    if (this.draft) return 'draft'
   }
 
   get latest(): T {
@@ -37,6 +39,13 @@ export class FieldQueue<T> {
 
   beginComposition() {
     this.composing = true
+    this.notify()
+  }
+
+  // A Note is one edit per dialog. Keep typing out of the write queue until close.
+  stage(value: T) {
+    this.composing = false
+    this.draft = value === this.latest ? undefined : { value }
     this.notify()
   }
 
@@ -69,20 +78,24 @@ export class FieldQueue<T> {
   }
 
   async flush(): Promise<boolean> {
+    if (this.phase === 'draft' && this.draft) {
+      const { value } = this.draft
+      this.draft = undefined
+      this.enqueue(value)
+    }
     while (this.running) await this.running
     return !this.phase
   }
 
   retry() {
     if (!this.error || this.composing) return
-    // Rebasing after a conflict requires an explicit choice. Only the draft
-    // the user compared is authorized, never the superseded intermediate edits.
-    if (this.current) {
-      const draft = this.latest
-      this.confirmed = this.current
-      this.pending = [draft]
-    } else if (this.error.data.code === 'invalid_input') {
-      this.pending = [this.latest]
+    // Send only the compared or corrected draft. Even a correction back to the
+    // original must check the version in case the first response was lost.
+    if (this.current || this.draft || this.error.data.code === 'invalid_input') {
+      const value = this.draft ? this.draft.value : this.latest
+      this.confirmed = this.current ?? this.confirmed
+      this.pending = [value]
+      this.draft = undefined
     }
     this.error = undefined
     this.start()
@@ -92,6 +105,7 @@ export class FieldQueue<T> {
     if (!this.error || this.composing) return this.latest
     this.confirmed = this.current ?? this.confirmed
     this.pending = []
+    this.draft = undefined
     this.error = undefined
     this.notify()
     return this.confirmed.value

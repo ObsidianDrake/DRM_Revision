@@ -35,3 +35,28 @@ test('a queued edit uses the exact returned version and a late ACK cannot end co
   ])
   expect(queue.latest).toBe('ab中')
 })
+
+test('a staged Note cannot flush mid-composition and concurrent closes share one write', async () => {
+  const calls: string[] = []
+  const response = Promise.withResolvers<{ value: string; version: number }>()
+  const queue = new FieldQueue<string>(
+    '',
+    0,
+    async (value) => {
+      calls.push(value)
+      return response.promise
+    },
+    () => {},
+  )
+  queue.stage('a')
+  queue.beginComposition()
+  expect(await queue.flush()).toBe(false)
+  expect(calls).toEqual([])
+  queue.stage('a中')
+  expect(queue.phase).toBe('draft')
+  const closes = [queue.flush(), queue.flush()]
+  expect(queue.phase).toBe('saving')
+  response.resolve({ value: 'a中', version: 1 })
+  expect(await Promise.all(closes)).toEqual([true, true])
+  expect(calls).toEqual(['a中'])
+})

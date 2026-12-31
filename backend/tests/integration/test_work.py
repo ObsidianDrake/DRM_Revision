@@ -17,6 +17,20 @@ from ..resources import ROOT
 from .uploads import RAW, params, upload
 
 
+def test_empty_note_retry_checks_version_without_creating_an_annotation_or_history(api):
+    base = "revisions/" + upload(api)["revision_id"]
+    cid = api.get(base + "/changes?limit=1").json()["items"][0]["id"]
+    change = base + "/changes/" + cid
+    history = base + "/history?change_id=" + cid
+    empty = dict(body="", version=0)
+    assert api.patch(change + "/note", json=empty).json() == dict(value="", version=0)
+    assert api.get(change).json()["annotations"] == []
+    assert api.get(history).json() == []
+    assert api.patch(change + "/note", json=dict(body="Saved", version=0)).is_success
+    assert api.patch(change + "/note", json=empty).status_code == 409
+    assert [e["new"] for e in api.get(history).json()] == ["Saved"]
+
+
 def test_list_previews_only_the_shared_note_without_changing_full_annotations(api, engine):
     base = "revisions/" + upload(api)["revision_id"] + "/changes"
     first, other = api.get(base + "?limit=2").json()["items"]

@@ -142,8 +142,9 @@ def annotate(db, rid, cid, data, *, source="api"):
         old, version = (entry.body, entry.version) if entry else (None, 0)
         if data.version != version:
             conflict(old, version)
-        if old == data.body:
-            return dict(value=old, version=version)
+        # Retrying an empty draft against a still-missing Note must not create history.
+        if (old or "") == data.body:
+            return dict(value=data.body, version=version)
         if not entry:
             entry = m.Annotation(change_id=cid, target_key="change")
             db.add(entry)

@@ -297,6 +297,7 @@
   flex-shrink: 1;
 }
 .work-feedback.saving,
+.work-feedback.draft,
 .work-feedback.composing {
   color: var(--blue);
 }

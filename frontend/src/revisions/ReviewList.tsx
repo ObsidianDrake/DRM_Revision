@@ -231,7 +231,7 @@ function Rows({
               type="button"
               className={'work-edit ' + (editing ? 'primary' : 'outline')}
               disabled={blocked}
-              title={editing ? '結束編輯並回到唯讀模式' : '開始編輯，變更會即時儲存'}
+              title={editing ? '結束編輯並回到唯讀模式' : '開始編輯工作表'}
               onClick={() => setEditing(!editing)}
             >
               {editing ? <Check /> : <PencilLine />}
@@ -259,13 +259,7 @@ function Rows({
                   <ChangeTag change={row.change} />
                 </td>
                 {workCell(row)}
-                <RuleActions
-                  rid={rid}
-                  row={row}
-                  tools={summary.tools}
-                  readOnly={readOnly}
-                  phase={phase}
-                />
+                <RuleActions rid={rid} row={row} tools={summary.tools} readOnly={readOnly} />
               </tr>
             ))}
           </tbody>
@@ -284,7 +278,7 @@ function Rows({
       </div>
       <div className="rev-pages">
         <EditStatus phase={phase} readOnly={readOnly} />
-        <small>{readOnly ? '點選 Rule 檢視完整描述' : '變更會即時儲存'}</small>
+        <small>{readOnly ? '點選 Rule 檢視完整描述' : 'Note 關閉時儲存，其他欄位即時儲存'}</small>
         <span>
           {data?.total ? offset + 1 : 0}–{offset + (data?.items.length || 0)} / {data?.total ?? '…'}
         </span>

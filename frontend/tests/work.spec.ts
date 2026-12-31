@@ -251,7 +251,9 @@ test('version conflict retains both values until the editor chooses a resolution
   await expect(field(tab, owner)).toHaveValue('Fourth')
 })
 
-test('failed PATCH keeps the note draft, blocks dismissal and can be retried', async ({ page }) => {
+test('failed Note save keeps the draft and retries only the latest correction', async ({
+  page,
+}) => {
   await project(page)
   await edit(page)
   await field(page, 'Note').click()
@@ -270,12 +272,58 @@ test('failed PATCH keeps the note draft, blocks dismissal and can be retried', a
   await dialog.getByRole('button', { name: '關閉' }).click()
   await expect(dialog.getByRole('alert')).toContainText('寫入失敗')
   await expect(note).toHaveValue('retain this')
-  await dialog.getByText('重試').click()
-  await saved(page)
+  await note.fill('corrected draft')
   await page.keyboard.press('Escape')
+  await expect(dialog.getByRole('alert')).toContainText('寫入失敗')
+  await dialog.getByText('重試').click()
+  await expect(dialog).toHaveCount(0)
+  await saved(page)
   await page.reload()
+  await expect(field(page, 'Note')).toHaveText('corrected draft')
+  await field(page, '修改紀錄').click()
+  await expect(dialog.locator('article')).toHaveCount(1)
+  await expect(dialog.locator('article p')).toHaveText(['（空白）', 'corrected draft'])
+  await page.keyboard.press('Escape')
   await field(page, 'Note').click()
-  await expect(note).toHaveValue('retain this')
+  await expect(note).toHaveValue('corrected draft')
+})
+
+test('Note conflicts on close require a choice and never replay intermediate drafts', async ({
+  page,
+}) => {
+  const { revision_id } = await project(page)
+  const path = (await changePath(page, revision_id)) + '/note'
+  const open = field(page, 'Note')
+  const dialog = page.getByRole('dialog')
+  const note = dialog.getByRole('textbox', { name: 'Note' })
+  const conflict = dialog.getByRole('alert')
+  await edit(page)
+  await open.click()
+  await note.fill('我的第一版')
+  const remote = await page.request.patch(path, { data: { version: 0, body: '其他人的註記' } })
+  expect(remote.ok()).toBeTruthy()
+  await page.keyboard.press('Escape')
+  await expect(conflict).toContainText('資料庫 其他人的註記')
+  await expect(conflict).toContainText('我的輸入 我的第一版')
+  await note.fill('準備捨棄的草稿')
+  await conflict.getByText('採用資料庫版本').click()
+  await expect(note).toHaveValue('其他人的註記')
+  await page.keyboard.press('Escape')
+  await expect(open).toHaveText('其他人的註記')
+
+  await open.click()
+  await note.fill('我的第二版')
+  const next = await page.request.patch(path, { data: { version: 1, body: '最新註記' } })
+  expect(next.ok()).toBeTruthy()
+  await page.mouse.click(1, 1)
+  await expect(conflict).toContainText('資料庫 最新註記')
+  await note.fill('最後確認')
+  await conflict.getByText('重新送出我的值').click()
+  await expect(dialog).toHaveCount(0)
+  await expect(open).toHaveText('最後確認')
+  await field(page, '修改紀錄').click()
+  await expect(dialog.locator('article')).toHaveCount(3)
+  await expect(dialog.locator('article').first().locator('p')).toHaveText(['最新註記', '最後確認'])
 })
 
 test('legacy source keeps the badge and allows editing work and notes', async ({ page }) => {

@@ -73,10 +73,10 @@ export function EditStatus({ phase, readOnly }: { phase: Guard['phase']; readOnl
           <CircleAlert />
           儲存失敗，請處理標示的欄位
         </>
-      ) : phase === 'composing' ? (
+      ) : phase === 'composing' || phase === 'draft' ? (
         <>
           <PencilLine />
-          組字中
+          {phase === 'composing' ? '組字中' : '關閉時儲存'}
         </>
       ) : (
         <>

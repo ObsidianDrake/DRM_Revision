@@ -36,7 +36,7 @@ export function useWorkGuard() {
     window.addEventListener('beforeunload', warn)
     return () => window.removeEventListener('beforeunload', warn)
   }, [blocked])
-  const priority: Phase[] = ['conflict', 'failed', 'composing', 'saving']
+  const priority: Phase[] = ['conflict', 'failed', 'composing', 'saving', 'draft']
   return { track, blocked, phase: priority.find((p) => phases.includes(p)) }
 }
 
@@ -97,6 +97,7 @@ export function useField<T extends Value>(target: Target, initial: T, version: n
 
   return {
     value,
+    phase,
     readOnly,
     setValue,
     commit,
@@ -122,20 +123,21 @@ type TextTarget =
   | { change: string; field: 'note' }
 
 export function useTextField(target: TextTarget, initial: string | null, version: number) {
-  const { queue, setValue, value, issue, readOnly } = useField(target, initial, version)
+  const { queue, setValue, value, phase, issue, readOnly } = useField(target, initial, version)
   const flush = () => queue.flush()
   // Keep the field's acknowledged version, but detach edit and IME handlers while viewing.
-  if (readOnly) return { issue, flush, input: { value: value ?? '' } }
-  const normalize = (text: string) => (target.field === 'owner' ? text.trim() || null : text)
+  if (readOnly) return { phase, issue, flush, input: { value: value ?? '' } }
 
   function input(text: string) {
     // Owner is trimmed by the API. Keep spaces and the caret intact while the
     // user is still typing a multi-word name.
     setValue(text)
-    queue.enqueue(normalize(text))
+    if (target.field === 'note') queue.stage(text)
+    else queue.enqueue(text.trim() || null)
   }
 
   return {
+    phase,
     issue,
     flush,
     input: {

@@ -18,7 +18,7 @@ async function changes(page: Page, rid: string, fieldName: string) {
     .map((e) => e.new)
 }
 
-test('the worksheet starts locked and writes immediately only while editing', async ({ page }) => {
+test('the worksheet starts locked and only saves changes in edit mode', async ({ page }) => {
   const { revision_id } = await project(page)
   const writes: string[] = []
   page.on('request', (request) => {
@@ -52,9 +52,10 @@ test('the worksheet starts locked and writes immediately only while editing', as
   expect(await changes(page, revision_id, 'owner_label')).toEqual(['First'])
   await openNote.click()
   await note.fill('僅供測試')
+  expect(await changes(page, revision_id, 'note')).toEqual([])
+  await page.keyboard.press('Escape')
   await saved(page)
   expect(await changes(page, revision_id, 'note')).toEqual(['僅供測試'])
-  await page.keyboard.press('Escape')
   await finishEditing(page).click()
   await expect(state(page)).toHaveText('唯讀')
   await expect(owner(page)).not.toBeEditable()
@@ -172,15 +173,17 @@ test('Chrome IME composition sends only confirmed owner and multiline note text'
   await field(page, 'Note').click()
   const note = page.getByRole('dialog').getByLabel('Note', { exact: true })
   await note.fill('First line\n')
-  await saved(page)
   await compose('かな')
   await expect(state(page)).toHaveText('組字中')
-  expect(payloads).toHaveLength(2)
+  expect(payloads).toHaveLength(1)
   await confirm('仮名')
-  await saved(page)
+  await expect(state(page)).toHaveText('關閉時儲存')
   await expect(note).toBeFocused()
-  expect(payloads).toHaveLength(3)
-  expect(await changes(page, revision_id, 'note')).toEqual(['First line\n', 'First line\n仮名'])
+  expect(payloads).toHaveLength(1)
+  await page.keyboard.press('Escape')
+  await saved(page)
+  expect(payloads).toHaveLength(2)
+  expect(await changes(page, revision_id, 'note')).toEqual(['First line\n仮名'])
   expect(await changes(page, revision_id, 'owner_label')).toEqual(['中'])
 })
 
@@ -317,9 +320,94 @@ test('rapid status changes and checkbox toggles remain independent on the same o
   expect(await changes(page, revision_id, 'qa_checked')).toEqual([true, false])
 })
 
-test('closing notes waits for every outstanding change and the browser warns before reload', async ({
+test('Note stays local through pauses and blur, then records only the final value on close', async ({
   page,
 }) => {
+  await page.clock.install()
+  const { revision_id } = await project(page)
+  await edit(page)
+  await field(page, 'Note').click()
+  const dialog = page.getByRole('dialog')
+  const note = dialog.getByLabel('Note', { exact: true })
+  await expect(note).toBeEditable()
+  const writes: unknown[] = []
+  page.on('request', (request) => {
+    if (request.method() === 'PATCH') writes.push(request.postDataJSON())
+  })
+  await note.pressSequentially('123')
+  await note.blur()
+  await page.clock.fastForward(30000)
+  await expect(dialog.locator('.work-feedback')).toHaveText('關閉時儲存')
+  expect(await guarded(page)).toBe(true)
+  await expect(finishEditing(page)).toBeDisabled()
+  expect(await changes(page, revision_id, 'note')).toEqual([])
+  expect(writes).toEqual([])
+  await dialog.getByRole('button', { name: '關閉' }).click()
+  await expect(dialog).toHaveCount(0)
+  await saved(page)
+  await expect(field(page, 'Note')).toHaveText('123')
+  expect(writes).toEqual([{ body: '123', version: 0 }])
+  expect(await changes(page, revision_id, 'note')).toEqual(['123'])
+  expect(await guarded(page)).toBe(false)
+
+  await field(page, 'Note').click()
+  await expect(note).toHaveValue('123')
+  await note.press('End')
+  await note.press('4')
+  await note.press('Backspace')
+  await saved(page)
+  expect(await guarded(page)).toBe(false)
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  expect(writes).toHaveLength(1)
+  await field(page, '修改紀錄').click()
+  await expect(dialog.locator('article')).toHaveCount(1)
+  await expect(dialog.locator('article p')).toHaveText(['（空白）', '123'])
+  await page.keyboard.press('Escape')
+
+  await field(page, 'Note').click()
+  await note.clear()
+  await page.clock.fastForward(30000)
+  await note.fill('12345')
+  await page.mouse.click(1, 1)
+  await expect(dialog).toHaveCount(0)
+  expect(writes).toEqual([
+    { body: '123', version: 0 },
+    { body: '12345', version: 1 },
+  ])
+  expect(await changes(page, revision_id, 'note')).toEqual(['123', '12345'])
+  await field(page, '修改紀錄').click()
+  await expect(dialog.locator('article').first().locator('p')).toHaveText(['123', '12345'])
+})
+
+test('undo after a lost Note acknowledgement still checks the server version', async ({ page }) => {
+  const { revision_id } = await project(page)
+  await edit(page)
+  await field(page, 'Note').click()
+  const dialog = page.getByRole('dialog')
+  const note = dialog.getByRole('textbox')
+  await page.route(
+    '**/changes/*/note',
+    async (route) => {
+      const response = await route.fetch()
+      expect(response.ok()).toBeTruthy()
+      await route.abort('connectionfailed')
+    },
+    { times: 1 },
+  )
+  await note.fill('已寫入')
+  await page.keyboard.press('Escape')
+  await expect(dialog.getByRole('alert')).toContainText('無法連線')
+  await note.clear()
+  await dialog.getByRole('button', { name: '重試' }).click()
+  await expect(dialog.getByRole('alert')).toContainText('資料庫 已寫入')
+  await dialog.getByText('採用資料庫版本').click()
+  await page.keyboard.press('Escape')
+  await expect(field(page, 'Note')).toHaveText('已寫入')
+  expect(await changes(page, revision_id, 'note')).toEqual(['已寫入'])
+})
+
+test('closing a Note waits for one write and a draft warns before reload', async ({ page }) => {
   const { revision_id } = await project(page)
   await edit(page)
   await field(page, 'Note').click()
@@ -347,13 +435,17 @@ test('closing notes waits for every outstanding change and the browser warns bef
     await expect(note).toHaveValue('第一行\n第二行')
     await dialog.getByRole('button', { name: '返回工作表' }).click()
     await expect(dialog.getByRole('button', { name: '返回工作表' })).toBeDisabled()
+    await expect(dialog.getByRole('button', { name: '關閉' })).toBeDisabled()
+    await expect(note).not.toBeEditable()
     await expect(dialog.locator('.work-feedback')).toHaveText('儲存中')
+    await page.keyboard.press('Escape')
+    await expect(dialog).toBeVisible()
   } finally {
     hold.resolve()
   }
   await expect(dialog).toHaveCount(0)
   await saved(page)
-  expect(await changes(page, revision_id, 'note')).toEqual(['A', 'AB', 'ABC', '第一行\n第二行'])
+  expect(await changes(page, revision_id, 'note')).toEqual(['第一行\n第二行'])
 })
 
 test('large revision keeps the edited rule across pagination, search and reload', async ({

@@ -5,14 +5,13 @@ import { Modal } from '../../Modal'
 import { useLoad, type Change, type Detail, type Tool } from '../data'
 import { EditStatus, FieldIssue } from './Feedback'
 import { RuleHistory } from './RuleHistory'
-import { useTextField, type Guard } from './useField'
+import { useTextField } from './useField'
 
 type Actions = {
   rid: string
   row: Change
   tools: Tool[]
   readOnly: boolean
-  phase: Guard['phase']
 }
 
 export const notePreviewLength = 20
@@ -31,12 +30,10 @@ function notePreview(body: string) {
 function NoteEditor({
   row,
   readOnly,
-  phase,
   close,
 }: {
   row: Detail
   readOnly: boolean
-  phase: Guard['phase']
   close: (body: string) => void
 }) {
   const [closing, setClosing] = useState(false)
@@ -47,9 +44,14 @@ function NoteEditor({
     saved?.version ?? 0,
   )
   async function dismiss() {
+    if (closing || note.phase === 'composing') return
     setClosing(true)
     if (await note.flush()) close(note.input.value)
     else setClosing(false)
+  }
+  function retryClose() {
+    note.issue?.retry()
+    void dismiss()
   }
   return (
     <Modal title="Note" className="rule-notes" close={dismiss} locked={closing} closeOnBackdrop>
@@ -74,10 +76,10 @@ function NoteEditor({
             }
           }}
         />
-        <FieldIssue issue={note.issue} />
+        <FieldIssue issue={note.issue && { ...note.issue, retry: retryClose }} />
       </fieldset>
       <footer>
-        <EditStatus phase={phase} readOnly={readOnly} />
+        <EditStatus phase={note.phase} readOnly={readOnly} />
         <button className="outline" disabled={closing} onClick={dismiss}>
           返回工作表
         </button>
@@ -89,7 +91,6 @@ function NoteEditor({
 function LoadNote({
   rid,
   row,
-  phase,
   readOnly,
   close,
 }: Omit<Actions, 'tools'> & {
@@ -97,7 +98,7 @@ function LoadNote({
 }) {
   // Always edit the full, versioned value. The list preview may be shortened or stale.
   const { data, error } = useLoad<Detail>('revisions/' + rid + '/changes/' + row.id)
-  if (data) return <NoteEditor row={data} readOnly={readOnly} phase={phase} close={close} />
+  if (data) return <NoteEditor row={data} readOnly={readOnly} close={close} />
   return (
     <Modal title="Note" close={() => close()} closeOnBackdrop>
       <div className="rule-context" role={error ? 'alert' : undefined}>
@@ -107,7 +108,7 @@ function LoadNote({
   )
 }
 
-export function RuleActions({ rid, row, tools, readOnly, phase }: Actions) {
+export function RuleActions({ rid, row, tools, readOnly }: Actions) {
   const [active, open] = useState<'note' | 'history'>()
   const [note, setNote] = useState(() => notePreview(row.note_preview))
   const textId = useId()
@@ -139,7 +140,6 @@ export function RuleActions({ rid, row, tools, readOnly, phase }: Actions) {
             rid={rid}
             row={row}
             readOnly={readOnly}
-            phase={phase}
             close={(body) => {
               if (body !== undefined) setNote(notePreview(body))
               close()
