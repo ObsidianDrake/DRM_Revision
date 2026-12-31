@@ -11,7 +11,7 @@ async function expectActionsPinned(grid: Locator, overflow = false) {
         const width = actions[0].getBoundingClientRect().width
         const overflows = el.scrollWidth > el.clientWidth
         return (
-          width === 180 &&
+          width === 300 &&
           overflows === scrollable &&
           Array.from(actions).every((cell) => {
             const rect = cell.getBoundingClientRect()
@@ -111,10 +111,11 @@ test('the fifth column and buttons stay fixed during drag, keyboard resizing and
   const grid = page.locator('.rev-grid')
   const first = grid.getByRole('separator', { name: '調整 Tool One 欄寬' })
   const last = grid.locator('.work-heading').last()
-  for (const width of [1280, 1366, 1440]) {
+  for (const width of [1280, 1366, 1440, 1600]) {
     await page.setViewportSize({ width, height: 900 })
     await expect(first).toBeVisible()
     await expectToolLayout(grid, 2)
+    await expect(field(page, 'Tool Two Review')).toBeInViewport({ ratio: 1 })
   }
   const heading = grid.locator('thead th:nth-child(5)')
   const button = grid.getByRole('button', { name: '修改紀錄' }).first()
@@ -162,6 +163,30 @@ test('the fifth column and buttons stay fixed during drag, keyboard resizing and
   await expect(first).toHaveAttribute('aria-valuenow', initial!)
 })
 
+test('compact tools stay usable next to a fixed Note when the grid runs out of room', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await project(page)
+  const grid = page.locator('.rev-grid')
+  const divider = grid.getByRole('separator')
+  await divider.press('Home')
+  await expect(divider).toHaveAttribute('aria-valuenow', '252')
+  await expectToolLayout(grid, 2)
+  await divider.press('End')
+  await expect(grid.locator('.work-heading').last()).toHaveCSS('width', '252px')
+  await field(page, 'Tool Two Review').check()
+  await saved(page)
+  await divider.press('Enter')
+  await page.setViewportSize({ width: 1024, height: 900 })
+  await expectActionsPinned(grid, true)
+  await field(page, 'Tool One Review').check()
+  await grid.evaluate((el) => (el.scrollLeft = el.scrollWidth))
+  await expectActionsPinned(grid, true)
+  await field(page, 'Tool Two Review').uncheck()
+  await saved(page)
+})
+
 test('saved widths refit after reload, sidebar and desktop window resizing', async ({ page }) => {
   await page.setViewportSize({ width: 2560, height: 900 })
   await project(page)
@@ -187,6 +212,7 @@ test('saved widths refit after reload, sidebar and desktop window resizing', asy
 })
 
 test('resizing still works when the browser blocks local preferences', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 900 })
   await page.addInitScript(() => {
     Object.defineProperty(window, 'localStorage', {
       get() {
@@ -224,10 +250,14 @@ test('three tools share the same grid, with two independent dividers and a fixed
   for (const index of [0, 1]) {
     const handle = handles.nth(index)
     const start = (await handle.boundingBox())!
+    const room = Number(await handle.getAttribute('aria-valuemax')) - (await widths())[index]
+    expect(room).toBeGreaterThan(0)
     await page.mouse.move(start.x + 6, start.y + 10)
     await page.mouse.down()
     await page.mouse.move(start.x + 22, start.y + 10)
-    await expect.poll(async () => (await handle.boundingBox())!.x).toBe(start.x + 16)
+    await expect
+      .poll(async () => (await handle.boundingBox())!.x)
+      .toBe(start.x + Math.min(16, room))
     await page.mouse.up()
     await expectToolLayout(grid, 3)
   }

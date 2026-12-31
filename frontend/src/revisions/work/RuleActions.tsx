@@ -15,13 +15,14 @@ type Actions = {
   phase: Guard['phase']
 }
 
+export const notePreviewLength = 20
 const noteCharacters = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
 
 // Apply the same visual limit to the list response and to a freshly saved full note.
 function notePreview(body: string) {
   let count = 0
   for (const { index } of noteCharacters.segment(body)) {
-    if (count === 10) return body.slice(0, index) + '…'
+    if (count === notePreviewLength) return body.slice(0, index) + '…'
     count++
   }
   return body

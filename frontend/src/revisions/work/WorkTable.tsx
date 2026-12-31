@@ -1,11 +1,13 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import type { Tool } from '../data'
+import { notePreviewLength } from './RuleActions'
 
-const minimum = 320
+const regularMinimum = 320
+const compactMinimum = 252
 const maximum = 600
 const initial = 360
-// Ten 12px CJK glyphs, an ellipsis, 16px padding and the 32px history control.
-const actionsWidth = 180
+// Reserve one 12px glyph per character plus the ellipsis, padding and history control.
+const actionsWidth = (notePreviewLength + 1) * 12 + 16 + 32
 const regularLabels = { rule: 128, type: 88 }
 const compactLabels = { rule: 98, type: 80 }
 const preference = 'DRM_Revision.work.width.'
@@ -13,13 +15,13 @@ const preference = 'DRM_Revision.work.width.'
 function savedWidth(id: string) {
   try {
     const width = Number(localStorage.getItem(preference + id))
-    if (Number.isInteger(width) && width >= minimum && width <= maximum) return width
+    if (Number.isInteger(width) && width >= compactMinimum && width <= maximum) return width
   } catch {
     // Browser storage is optional.
   }
 }
 
-function clamp(width: number, limit: number) {
+function clamp(width: number, minimum: number, limit: number) {
   return Math.max(minimum, Math.min(limit, Math.round(width)))
 }
 
@@ -28,20 +30,21 @@ function columnLayout(
   widths: Record<string, number | undefined>,
   available: number,
 ) {
-  // Tighten the labels only when doing so avoids scrolling at the tools' minimum width.
-  const labelRoom = available - actionsWidth - tools.length * minimum
-  const compact =
-    labelRoom < regularLabels.rule + regularLabels.type &&
-    labelRoom >= compactLabels.rule + compactLabels.type
+  // Tighten labels, then controls, before making the user scroll behind the pinned Note.
+  const labelRoom = available - actionsWidth - tools.length * regularMinimum
+  const compact = labelRoom < regularLabels.rule + regularLabels.type
+  const minimum =
+    labelRoom < compactLabels.rule + compactLabels.type ? compactMinimum : regularMinimum
   const { rule: minimumRule, type: typeWidth } = compact ? compactLabels : regularLabels
   const room = available - typeWidth - actionsWidth
   const ruleWidth = Math.max(
     minimumRule,
     Math.min(320, Math.round(available * 0.18), room - tools.length * initial),
   )
-  // Keep space for editing when the tools cannot fit even at their minimum width.
+  // When scrolling is necessary, keep a full tool visible if there is room for one.
   const space = room - ruleWidth
-  const budget = space < tools.length * minimum ? tools.length * initial : space
+  const budget =
+    space < tools.length * minimum ? tools.length * clamp(space, minimum, initial) : space
   const minWidth = ruleWidth + typeWidth + budget + actionsWidth
   let remaining = budget
   const columns = tools.map((tool, index) => {
@@ -49,9 +52,9 @@ function columnLayout(
     const limit = Math.min(maximum, remaining - (count - 1) * minimum)
     const preferred = widths[tool.id] ?? Math.floor(remaining / count)
     // The last tool always ends at the pinned actions, even after a filter change.
-    const width = count === 1 ? remaining : clamp(preferred, limit)
+    const width = count === 1 ? remaining : clamp(preferred, minimum, limit)
     remaining -= width
-    return { tool, width, limit }
+    return { tool, width, minimum, limit }
   })
   return { ruleWidth, typeWidth, columns, minWidth, compact }
 }
@@ -60,12 +63,13 @@ type HeadingProps = {
   tool: Tool
   width: number
   resizable: boolean
+  minimum: number
   limit: number
   preview: (width?: number) => void
   commit: (width?: number) => void
 }
 
-function WorkHeading({ tool, width, resizable, limit, preview, commit }: HeadingProps) {
+function WorkHeading({ tool, width, resizable, minimum, limit, preview, commit }: HeadingProps) {
   const drag = useRef<{ id: number; x: number; width: number }>()
   return (
     <th scope="col" className="work-heading" style={{ width: resizable ? width : undefined }}>
@@ -98,13 +102,13 @@ function WorkHeading({ tool, width, resizable, limit, preview, commit }: Heading
           onPointerMove={(event) => {
             const start = drag.current
             if (start?.id === event.pointerId)
-              preview(clamp(start.width + event.clientX - start.x, limit))
+              preview(clamp(start.width + event.clientX - start.x, minimum, limit))
           }}
           onPointerUp={(event) => {
             const start = drag.current
             if (start?.id !== event.pointerId) return
             if (event.clientX !== start.x)
-              commit(clamp(start.width + event.clientX - start.x, limit))
+              commit(clamp(start.width + event.clientX - start.x, minimum, limit))
           }}
           onLostPointerCapture={(event) => {
             if (drag.current?.id !== event.pointerId) return
@@ -114,8 +118,8 @@ function WorkHeading({ tool, width, resizable, limit, preview, commit }: Heading
           onDoubleClick={() => commit()}
           onKeyDown={(event) => {
             if (drag.current) return
-            if (event.key === 'ArrowLeft') commit(clamp(width - 8, limit))
-            else if (event.key === 'ArrowRight') commit(clamp(width + 8, limit))
+            if (event.key === 'ArrowLeft') commit(clamp(width - 8, minimum, limit))
+            else if (event.key === 'ArrowRight') commit(clamp(width + 8, minimum, limit))
             else if (event.key === 'Home') commit(minimum)
             else if (event.key === 'End') commit(limit)
             else if (event.key === 'Enter') commit()
@@ -176,12 +180,13 @@ export function WorkTable({ tools, children }: Props) {
           <th scope="col" style={{ width: typeWidth }}>
             Type
           </th>
-          {columns.map(({ tool, width, limit }, index) => (
+          {columns.map(({ tool, width, minimum, limit }, index) => (
             <WorkHeading
               key={tool.id}
               tool={tool}
               resizable={index < columns.length - 1}
               width={width}
+              minimum={minimum}
               limit={limit}
               preview={(size) =>
                 setPreview(size === undefined ? undefined : { id: tool.id, width: size })

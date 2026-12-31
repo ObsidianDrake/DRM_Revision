@@ -48,6 +48,21 @@
   .rev-grid .compact-labels .rule-name svg {
     margin-right: 0;
   }
+  .rev-grid .compact-labels :is(.work-heading, .work-cell) {
+    padding-inline: 3px 7px;
+  }
+  .compact-labels :is(.work-layout, .owner-line, .owner-input) {
+    column-gap: 2px;
+  }
+  .compact-labels .owner-line {
+    grid-template-columns: minmax(0, 1fr) clamp(108px, 50%, 122px) 21px;
+  }
+  .compact-labels .owner-input small {
+    width: 18px;
+  }
+  .compact-labels :is(.owner-input input, .owner-status) {
+    padding-inline: 2px;
+  }
   .rev-grid thead th:last-child,
   .rev-grid td.rule-actions {
     position: sticky;
@@ -426,5 +441,11 @@ dialog:is(.rule-history, .rule-notes)[open] {
   }
   .owner-line {
     grid-template-columns: minmax(0, 1fr) min(122px, 45%) 27px;
+  }
+}
+@media (max-width: 339px) {
+  .rev-grid tbody td.rule-actions,
+  .rule-note {
+    padding-inline: 0;
   }
 }
