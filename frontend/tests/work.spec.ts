@@ -54,7 +54,9 @@ test('two tools use independent owner positions, status, QA and review with filt
   expect(
     await page.locator('.rev-grid').evaluate((el) => el.scrollWidth === el.clientWidth),
   ).toBeTruthy()
-  await expect(page.locator('.rule-note').getByText(body)).toBeVisible()
+  await expect(
+    page.locator('.rule-note').getByText('已與 Owner 確…', { exact: true }),
+  ).toBeVisible()
   await page.screenshot({ path: info.outputPath('work.png') })
   await field(page, '修改紀錄').click()
   const dialog = page.getByRole('dialog')
@@ -90,7 +92,7 @@ test('the grid shows saved notes immediately and supports clearing and rewriting
   await page.keyboard.press('Escape')
   await expect(dialog).toHaveCount(0)
   await expect(open).toHaveText('備註一\n備註二')
-  await expect(open.locator('span')).toHaveCSS('white-space', 'pre-wrap')
+  await expect(open.locator('span')).toHaveCSS('white-space', 'nowrap')
   await open.click()
   await expect(note).toHaveValue('備註一\n備註二')
   await note.clear()
@@ -108,7 +110,7 @@ test('the grid shows saved notes immediately and supports clearing and rewriting
   await expect(dialog.locator('article')).toHaveCount(3)
 })
 
-test('existing notes wrap in the pinned column without fetching per-rule details', async ({
+test('existing notes show ten characters on one line without fetching per-rule details', async ({
   page,
 }, info) => {
   const { revision_id } = await project(page)
@@ -124,7 +126,7 @@ test('existing notes wrap in the pinned column without fetching per-rule details
   })
   await page.reload()
   const text = field(page, 'Note').locator('span')
-  await expect(text).toHaveText(body)
+  await expect(text).toHaveText('確認圖層名稱及間距值…')
   for (const width of [1280, 1366, 1440, 1920]) {
     await page.setViewportSize({ width, height: 900 })
     await expect
@@ -133,7 +135,7 @@ test('existing notes wrap in the pinned column without fetching per-rule details
           (el) =>
             el.scrollWidth <= el.clientWidth &&
             el.scrollHeight <= el.clientHeight &&
-            el.clientHeight <= 7 * parseFloat(getComputedStyle(el).lineHeight) &&
+            el.clientHeight === parseFloat(getComputedStyle(el).lineHeight) &&
             el.getBoundingClientRect().right <= window.innerWidth,
         ),
       )
@@ -148,8 +150,27 @@ test('existing notes wrap in the pinned column without fetching per-rule details
   }
   await page.getByLabel('篩選 EDA 工具').selectOption({ label: 'Tool Two' })
   await expect(page.locator('.work-heading')).toHaveCount(1)
-  await expect(text).toHaveText(body)
+  await expect(text).toHaveText('確認圖層名稱及間距值…')
   expect(details).toEqual([])
+})
+
+test('the preview counts whole characters and adds an ellipsis only after the tenth', async ({
+  page,
+}) => {
+  await project(page)
+  const open = field(page, 'Note')
+  const editor = page.getByRole('dialog').getByRole('textbox', { name: 'Note' })
+  const ten = '一二三四五六七八九👩‍💻'
+  for (const suffix of ['', '確認']) {
+    await open.click()
+    await editor.fill(ten + suffix)
+    await page.getByRole('button', { name: '返回工作表' }).click()
+    await expect(open).toHaveText(ten + (suffix ? '…' : ''))
+  }
+  await page.reload()
+  await expect(open).toHaveText(ten + '…')
+  await open.click()
+  await expect(editor).toHaveValue(ten + '確認')
 })
 
 test('comments stay out of the UI and a shortened note opens at its full current value', async ({
@@ -164,7 +185,7 @@ test('comments stay out of the UI and a shortened note opens at its full current
     (await page.request.patch(path + '/note', { data: { version: 0, body } })).ok(),
   ).toBeTruthy()
   await page.reload()
-  await expect(open).toHaveText(body.slice(0, 200) + '…')
+  await expect(open).toHaveText(body.slice(0, 10) + '…')
   await open.click()
   const note = dialog.getByRole('textbox', { name: 'Note' })
   await expect(note).toHaveValue(body)
@@ -173,7 +194,7 @@ test('comments stay out of the UI and a shortened note opens at its full current
   await note.fill(edited)
   await page.keyboard.press('Escape')
   await expect(dialog).toHaveCount(0)
-  await expect(open).toHaveText(edited.slice(0, 200) + '…')
+  await expect(open).toHaveText(edited.slice(0, 10) + '…')
   const { annotations } = await (await page.request.get(path)).json()
   expect(annotations).toHaveLength(1)
   expect(annotations).toContainEqual({
@@ -276,7 +297,7 @@ test('legacy source keeps the badge and allows editing work and notes', async ({
 test('narrow screens and read-only snapshots', async ({ page }, info) => {
   const { revision_id } = await project(page)
   const path = await changePath(page, revision_id)
-  const body = '既有唯讀註記'
+  const body = '既有唯讀註記仍可查看全文'
   expect(
     (await page.request.patch(path + '/note', { data: { version: 0, body } })).ok(),
   ).toBeTruthy()
@@ -286,7 +307,7 @@ test('narrow screens and read-only snapshots', async ({ page }, info) => {
     await route.fulfill({ response, json: { ...(await response.json()), archived: true } })
   })
   await page.reload()
-  await expect(page.getByText('唯讀')).toBeVisible()
+  await expect(page.getByText('唯讀', { exact: true })).toBeVisible()
   await expect(field(page, 'Tool One 1st Owner')).not.toBeEditable()
   await expect(field(page, 'Tool One 1st Status')).toBeDisabled()
   await expect(field(page, 'Tool One Review')).toBeDisabled()
@@ -294,9 +315,11 @@ test('narrow screens and read-only snapshots', async ({ page }, info) => {
     await page.locator('.rev-grid').evaluate((el) => el.scrollWidth === el.clientWidth),
   ).toBeTruthy()
   await page.screenshot({ path: info.outputPath('mobile.png') })
-  await expect(field(page, 'Note')).toHaveText(body)
+  await expect(field(page, 'Note')).toHaveText('既有唯讀註記仍可查看…')
   await field(page, 'Note').click()
-  await expect(page.getByRole('dialog').getByLabel('Note', { exact: true })).not.toBeEditable()
+  const note = page.getByRole('dialog').getByLabel('Note', { exact: true })
+  await expect(note).not.toBeEditable()
+  await expect(note).toHaveValue(body)
 })
 
 test('a pending write blocks navigation and a later revision keeps its own work', async ({

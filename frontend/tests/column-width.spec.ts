@@ -11,8 +11,7 @@ async function expectActionsPinned(grid: Locator, overflow = false) {
         const width = actions[0].getBoundingClientRect().width
         const overflows = el.scrollWidth > el.clientWidth
         return (
-          width >= 116 &&
-          width <= 240 &&
+          width === 180 &&
           overflows === scrollable &&
           Array.from(actions).every((cell) => {
             const rect = cell.getBoundingClientRect()

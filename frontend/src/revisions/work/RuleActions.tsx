@@ -15,10 +15,16 @@ type Actions = {
   phase: Guard['phase']
 }
 
-// Match the list API after an edit without reloading the other rows or their drafts.
+const noteCharacters = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
+
+// Apply the same visual limit to the list response and to a freshly saved full note.
 function notePreview(body: string) {
-  const characters = Array.from(body)
-  return characters.length > 200 ? characters.slice(0, 200).join('') + '…' : body
+  let count = 0
+  for (const { index } of noteCharacters.segment(body)) {
+    if (count === 10) return body.slice(0, index) + '…'
+    count++
+  }
+  return body
 }
 
 function NoteEditor({
@@ -102,7 +108,7 @@ function LoadNote({
 
 export function RuleActions({ rid, row, tools, readOnly, phase }: Actions) {
   const [active, open] = useState<'note' | 'history'>()
-  const [note, setNote] = useState(row.note_preview)
+  const [note, setNote] = useState(() => notePreview(row.note_preview))
   const textId = useId()
   const close = () => open(undefined)
   return (

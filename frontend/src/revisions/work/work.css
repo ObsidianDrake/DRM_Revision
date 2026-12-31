@@ -41,6 +41,13 @@
   text-align: center;
 }
 @media (width > 980px) {
+  .rev-grid .compact-labels th:first-child,
+  .rev-grid .compact-labels :is(th, td):nth-child(2) {
+    padding-inline: 4px;
+  }
+  .rev-grid .compact-labels .rule-name svg {
+    margin-right: 0;
+  }
   .rev-grid thead th:last-child,
   .rev-grid td.rule-actions {
     position: sticky;
@@ -198,9 +205,6 @@
 .rule-actions {
   background: white;
 }
-.rule-actions > div {
-  container-type: inline-size;
-}
 .rule-note {
   display: block;
   text-align: left;
@@ -211,11 +215,9 @@
   font-weight: 400;
 }
 .rule-note span {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 10;
+  display: block;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   overflow: hidden;
 }
 .rule-note.empty-note {
@@ -224,22 +226,6 @@
 .rule-note:is(:hover, :focus-visible) {
   color: var(--blue);
   background: #e9efff;
-}
-/* In a narrow column, let subsequent lines use the space below the clock. */
-@container (max-width: 170px) {
-  .rule-note {
-    grid-area: 1 / 1 / 2 / -1;
-  }
-  .rule-note span::before {
-    content: '';
-    float: right;
-    width: 28px;
-    height: 26px;
-  }
-  .rule-actions .icon {
-    grid-area: 1 / 2;
-    align-self: start;
-  }
 }
 .work-feedback {
   font-size: 12px;
@@ -419,6 +405,10 @@ dialog:is(.rule-history, .rule-notes)[open] {
   }
   .rule-actions {
     grid-column: 1/-1;
+  }
+  .rule-actions > div {
+    max-width: calc(var(--actions-width) - 6px);
+    margin-left: auto;
   }
   .compact-heading {
     display: grid;

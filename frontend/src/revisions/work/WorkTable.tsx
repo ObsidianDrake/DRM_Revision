@@ -4,9 +4,10 @@ import type { Tool } from '../data'
 const minimum = 320
 const maximum = 600
 const initial = 360
-const typeWidth = 88
-const minimumRule = 128
-const minimumActions = 116
+// Ten 12px CJK glyphs, an ellipsis, 16px padding and the 32px history control.
+const actionsWidth = 180
+const regularLabels = { rule: 128, type: 88 }
+const compactLabels = { rule: 98, type: 80 }
 const preference = 'DRM_Revision.work.width.'
 
 function savedWidth(id: string) {
@@ -27,14 +28,12 @@ function columnLayout(
   widths: Record<string, number | undefined>,
   available: number,
 ) {
-  // Let Note wrap before making the tools scroll. Keep some room for the
-  // dividers when possible. Once scrolling is necessary, give Note its usual width.
-  const spare = available - minimumRule - typeWidth - tools.length * minimum
-  const preferredActions = Math.min(240, Math.max(minimumActions, Math.round(available * 0.2)))
-  const actionsWidth =
-    spare < minimumActions
-      ? preferredActions
-      : Math.min(preferredActions, Math.max(minimumActions, spare - 8))
+  // Tighten the labels only when doing so avoids scrolling at the tools' minimum width.
+  const labelRoom = available - actionsWidth - tools.length * minimum
+  const compact =
+    labelRoom < regularLabels.rule + regularLabels.type &&
+    labelRoom >= compactLabels.rule + compactLabels.type
+  const { rule: minimumRule, type: typeWidth } = compact ? compactLabels : regularLabels
   const room = available - typeWidth - actionsWidth
   const ruleWidth = Math.max(
     minimumRule,
@@ -54,7 +53,7 @@ function columnLayout(
     remaining -= width
     return { tool, width, limit }
   })
-  return { ruleWidth, columns, minWidth, actionsWidth }
+  return { ruleWidth, typeWidth, columns, minWidth, compact }
 }
 
 type HeadingProps = {
@@ -161,14 +160,14 @@ export function WorkTable({ tools, children }: Props) {
     }
   }
 
-  const { ruleWidth, columns, minWidth, actionsWidth } = columnLayout(
+  const { ruleWidth, typeWidth, columns, minWidth, compact } = columnLayout(
     tools,
     preview ? { ...widths, [preview.id]: preview.width } : widths,
     available,
   )
   const style = { minWidth, '--actions-width': actionsWidth + 'px', '--tool-max': maximum + 'px' }
   return (
-    <table ref={table} style={style}>
+    <table ref={table} style={style} className={compact ? 'compact-labels' : undefined}>
       <thead>
         <tr>
           <th scope="col" style={{ width: columns.length ? ruleWidth : undefined }}>
