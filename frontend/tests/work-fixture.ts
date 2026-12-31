@@ -5,6 +5,10 @@ import { expect, type Page } from '@playwright/test'
 export const field = (page: Page, name: string) =>
   page.locator('tbody tr').filter({ hasText: 'M3.L.0.T' }).getByLabel(name, { exact: true })
 
+export const toolButtons = (page: Page) => page.getByRole('group', { name: 'EDA 工具' })
+export const toolButton = (page: Page, name: string) =>
+  toolButtons(page).getByRole('button', { name, exact: true })
+
 type Layout = { toolCount?: number; allowSecond?: boolean; report?: Buffer; visibleRows?: number }
 
 export async function project(page: Page, options: Layout = {}) {

@@ -78,9 +78,9 @@ function Rows({
 }) {
   const rid = summary.id
   const readOnly = summary.archived
-  const [tool, setTool] = useState('')
+  const [toolId, setToolId] = useState<string>()
+  const tool = visibleTools.find((t) => t.id === toolId) ?? visibleTools[0]
   const [status, setStatus] = useState('')
-  const tools = visibleTools.filter((t) => !tool || t.id === tool)
   const [refresh, setRefresh] = useState(0)
   const grid = useRef<HTMLDivElement>(null)
   const scroll = useRef<{ top: number; left: number }>()
@@ -103,11 +103,11 @@ function Rows({
   const [selected, select] = useState<Change>()
   const params = new URLSearchParams({ offset: String(offset), limit: '50', q: search })
   if (kind) params.set('change_type', kind)
-  // Scope status matching before pagination, including the "all visible tools" case.
-  if (tool || (status && tools.length < summary.tools.length)) {
-    for (const t of tools) params.append('tool_id', t.id)
+  // Match the selected tool and its owners before counting and paginating rules.
+  if (tool) {
+    params.set('tool_id', tool.id)
+    if (status) params.set('status', status)
   }
-  if (status) params.set('status', status)
   const { data, error } = useLoad<Changes>('revisions/' + rid + '/changes?' + params, refresh)
 
   // A structural edit can create a new owner. Re-read its server-assigned versions
@@ -130,9 +130,41 @@ function Rows({
     if (data && offset && offset >= data.total) setOffset(Math.max(0, offset - 50))
   }, [data, offset])
 
+  function workCell(row: Change) {
+    if (!tool) return null
+    const work = row.work.find((w) => w.tool_id === tool.id)
+    return work ? (
+      <WorkCell key={work.id} tool={tool} work={work} readOnly={readOnly} />
+    ) : (
+      <td>—</td>
+    )
+  }
+
   return (
     <EditContext.Provider value={edits}>
       <div className="rev-filters">
+        {visibleTools.length > 1 && (
+          <div className="work-tools" role="group" aria-label="EDA 工具">
+            {visibleTools.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                aria-pressed={tool.id === t.id}
+                disabled={blocked}
+                onClick={() => {
+                  if (tool.id === t.id) return
+                  // A quick switch back must not mount fields from the pre-edit list response.
+                  setRefresh((n) => n + 1)
+                  scroll.current = undefined
+                  setToolId(t.id)
+                  setOffset(0)
+                }}
+              >
+                {t.name}
+              </button>
+            ))}
+          </div>
+        )}
         <div className="rev-toggle">
           {(['', ...changeTypes] as const).map((k) => (
             <button
@@ -153,27 +185,9 @@ function Rows({
             </button>
           ))}
         </div>
-        {visibleTools.length > 0 && (
+        {tool && (
           <div className="work-filters">
             <ListFilter />
-            {visibleTools.length > 1 && (
-              <select
-                aria-label="篩選 EDA 工具"
-                disabled={blocked}
-                value={tool}
-                onChange={(e) => {
-                  setTool(e.target.value)
-                  setOffset(0)
-                }}
-              >
-                <option value="">全部工具</option>
-                {visibleTools.map((t) => (
-                  <option key={t.id} value={t.id}>
-                    {t.name}
-                  </option>
-                ))}
-              </select>
-            )}
             <select
               aria-label="篩選 Owner 狀態"
               disabled={blocked}
@@ -208,7 +222,7 @@ function Rows({
         </div>
       </div>
       <div className="rev-grid" ref={grid}>
-        <WorkTable tools={tools}>
+        <WorkTable tool={tool}>
           <tbody>
             {data?.items.map((row) => (
               <tr key={row.id}>
@@ -225,14 +239,7 @@ function Rows({
                 <td>
                   <ChangeTag change={row.change} />
                 </td>
-                {tools.map((t) => {
-                  const work = row.work.find((w) => w.tool_id === t.id)
-                  return work ? (
-                    <WorkCell key={work.id} tool={t} work={work} readOnly={readOnly} />
-                  ) : (
-                    <td key={t.id}>—</td>
-                  )
-                })}
+                {workCell(row)}
                 <RuleActions
                   rid={rid}
                   row={row}
@@ -252,7 +259,7 @@ function Rows({
           </div>
         ) : !data.items.length ? (
           <div className="rev-blank">
-            {search || kind || status || tool ? '沒有符合的 Rule' : '這次改版沒有異動項目'}
+            {search || kind || status ? '沒有符合的 Rule' : '這次改版沒有異動項目'}
           </div>
         ) : null}
       </div>

@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
-import { field, project, saved } from './work-fixture'
+import { field, project, saved, toolButton } from './work-fixture'
 
 const owner = (page: Page) => field(page, 'Tool One 1st Owner')
 const state = (page: Page) => page.locator('.rev-pages .work-feedback')
@@ -40,7 +40,8 @@ test('rapid input stays editable, writes every version in order and lets other f
     await expect(owner(page)).toHaveValue('A')
     await expect(state(page)).toHaveText('儲存中')
     expect(await guarded(page)).toBe(true)
-    const review = field(page, 'Tool Two Review')
+    await expect(toolButton(page, 'Tool Two')).toBeDisabled()
+    const review = field(page, 'Tool One Review')
     const committed = page.waitForResponse(
       (response) => response.request().method() === 'PATCH' && response.ok(),
     )
@@ -293,6 +294,13 @@ test('large revision keeps the edited rule across pagination, search and reload'
   await expect(footer).toContainText('1–50 / 3000')
   await page.getByLabel('下一頁').click()
   await expect(footer).toContainText('51–100 / 3000')
+  await toolButton(page, 'Tool One').click()
+  await expect(footer).toContainText('51–100 / 3000')
+  await toolButton(page, 'Tool Two').click()
+  await expect(footer).toContainText('1–50 / 3000')
+  await toolButton(page, 'Tool One').click()
+  await page.getByLabel('下一頁').click()
+  await expect(footer).toContainText('51–100 / 3000')
   const row = page.locator('tbody tr').filter({ hasText: 'Demo.0050' })
   const name = row.getByLabel('Tool One 1st Owner', { exact: true })
   await name.pressSequentially('ABC')
@@ -308,6 +316,11 @@ test('large revision keeps the edited rule across pagination, search and reload'
   await expect(footer).toContainText('1–1 / 1')
   await expect(name).toHaveValue('ABC')
   await expect(row.getByLabel('Tool One Review')).toBeChecked()
+  await toolButton(page, 'Tool Two').click()
+  await expect(page.getByLabel('搜尋 Rule')).toHaveValue('Demo.0050')
+  await expect(footer).toContainText('1–1 / 1')
+  await expect(name).toHaveCount(0)
+  await expect(row.getByLabel('Tool Two 1st Owner', { exact: true })).toHaveValue('')
   await expect(row.getByLabel('Tool Two Review')).not.toBeChecked()
   await row.getByRole('button', { name: 'Demo.0050' }).click()
   await expect(page.getByRole('dialog')).toContainText('Example 50')

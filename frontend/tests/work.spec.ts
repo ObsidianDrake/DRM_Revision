@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { test, expect, type Page } from '@playwright/test'
-import { field, project, saved } from './work-fixture'
+import { field, project, saved, toolButton, toolButtons } from './work-fixture'
 
 async function changePath(page: Page, rid: string, rule = 'M3.L.0.T') {
   const path = './api/v1/revisions/' + rid + '/changes'
@@ -37,6 +37,8 @@ test('two tools use independent owner positions, status, QA and review with filt
   await saved(page)
   await field(page, 'Tool One Review').check()
   await saved(page)
+  await toolButton(page, 'Tool Two').click()
+  await expect(name).toHaveCount(0)
   await field(page, 'Tool Two 2nd Owner 需求').selectOption('none')
   await expect(field(page, 'Tool Two 2nd Owner 需求')).toBeEnabled()
   await saved(page)
@@ -45,11 +47,12 @@ test('two tools use independent owner positions, status, QA and review with filt
   await expect(second).toHaveValue('Example')
   await expect(status).toHaveValue('1')
   await expect(field(page, 'Tool One 2nd Status')).toHaveValue('2')
-  await expect(field(page, 'Tool Two 1st Status')).toHaveValue('0')
-  await expect(field(page, 'Tool Two 2nd Owner 需求')).toHaveValue('none')
   await expect(field(page, 'Tool One 2nd QA')).toBeChecked()
   await expect(field(page, 'Tool One 1st QA')).not.toBeChecked()
   await expect(field(page, 'Tool One Review')).toBeChecked()
+  await toolButton(page, 'Tool Two').click()
+  await expect(field(page, 'Tool Two 1st Status')).toHaveValue('0')
+  await expect(field(page, 'Tool Two 2nd Owner 需求')).toHaveValue('none')
   await expect(field(page, 'Tool Two Review')).not.toBeChecked()
   expect(
     await page.locator('.rev-grid').evaluate((el) => el.scrollWidth === el.clientWidth),
@@ -64,11 +67,12 @@ test('two tools use independent owner positions, status, QA and review with filt
   await expect(dialog).toContainText('Tool One · 2nd · Status')
   await expect(dialog).toContainText('Wording')
   await page.keyboard.press('Escape')
+  await toolButton(page, 'Tool One').click()
   await page.getByLabel('篩選 Owner 狀態').selectOption('2')
   await expect(page.locator('tbody tr')).toHaveCount(1)
-  await page.getByLabel('篩選 EDA 工具').selectOption({ label: 'Tool Two' })
+  await toolButton(page, 'Tool Two').click()
   await expect(page.getByText('沒有符合的 Rule')).toBeVisible()
-  await page.getByLabel('篩選 EDA 工具').selectOption({ label: 'Tool One' })
+  await toolButton(page, 'Tool One').click()
   await expect(second).toBeVisible()
   await expect(field(page, 'Tool Two Review')).toHaveCount(0)
   await field(page, 'Tool One 2nd Status').selectOption('4')
@@ -81,7 +85,7 @@ test('the grid shows saved notes immediately and supports clearing and rewriting
   await project(page, { toolCount: 1 })
   await expect(page.locator('.owner-line input[type="checkbox"]')).toHaveCount(3)
   await expect(page.getByLabel(/2nd Owner/)).toHaveCount(0)
-  await expect(page.getByLabel('篩選 EDA 工具')).toHaveCount(0)
+  await expect(toolButtons(page)).toHaveCount(0)
   const open = field(page, 'Note')
   await expect(open).toHaveText('新增 Note')
   await open.click()
@@ -149,7 +153,7 @@ test('existing notes show twenty characters on one line without fetching per-rul
       await page.keyboard.press('Escape')
     }
   }
-  await page.getByLabel('篩選 EDA 工具').selectOption({ label: 'Tool Two' })
+  await toolButton(page, 'Tool Two').click()
   await expect(page.locator('.work-heading')).toHaveCount(1)
   await expect(text).toHaveText(preview)
   expect(details).toEqual([])
@@ -321,6 +325,11 @@ test('narrow screens and read-only snapshots', async ({ page }, info) => {
   const note = page.getByRole('dialog').getByLabel('Note', { exact: true })
   await expect(note).not.toBeEditable()
   await expect(note).toHaveValue(body)
+  await page.keyboard.press('Escape')
+  await toolButton(page, 'Tool Two').click()
+  await expect(field(page, 'Tool Two Review')).toBeDisabled()
+  await expect(field(page, 'Tool One Review')).toHaveCount(0)
+  await expect(field(page, 'Note')).toHaveText(body.slice(0, 20) + '…')
 })
 
 test('a pending write blocks navigation and a later revision keeps its own work', async ({
@@ -366,19 +375,23 @@ test('a pending write blocks navigation and a later revision keeps its own work'
     await page.locator('aside .rev-links button').first().click()
     await expect(page.getByRole('status')).toContainText('未完成的變更')
     await expect(page).toHaveURL(new RegExp('/revisions/' + initial.revision_id + '$'))
-    await field(page, 'Tool Two Review').check()
-    await expect(field(page, 'Tool Two Review')).toBeEnabled()
+    await expect(toolButton(page, 'Tool Two')).toBeDisabled()
+    await field(page, 'Tool One Review').check()
+    await expect(field(page, 'Tool One Review')).toBeEnabled()
     await expect(page.locator('.rev-pages .work-feedback')).toHaveText('儲存中')
   } finally {
     hold.resolve()
   }
   await saved(page)
+  await expect(toolButton(page, 'Tool Two')).toBeEnabled()
   await page.locator('#revision').selectOption(next.revision_id)
   await expect(first).toHaveValue('')
-  await expect(field(page, 'Tool Two Review')).not.toBeChecked()
+  await expect(field(page, 'Tool One Review')).not.toBeChecked()
+  await toolButton(page, 'Tool Two').click()
+  await expect(field(page, 'Tool Two 1st Owner')).toHaveValue('')
   await page.locator('#revision').selectOption(initial.revision_id)
   await expect(first).toHaveValue('Example')
-  await expect(field(page, 'Tool Two Review')).toBeChecked()
+  await expect(field(page, 'Tool One Review')).toBeChecked()
   await first.clear()
   await first.press('Enter')
   await saved(page)
@@ -392,7 +405,8 @@ test('all four layouts hide disabled tools and retain the imported owner policy'
   for (const toolCount of [1, 2]) {
     for (const allowSecond of [true, false]) {
       const { nodeId } = await project(page, { toolCount, allowSecond })
-      const count = 3 * toolCount
+      const count = 3
+      await expect(toolButtons(page).getByRole('button')).toHaveCount(toolCount === 1 ? 0 : 2)
       await expect(page.getByLabel(/1st Owner$/)).toHaveCount(count)
       await expect(page.getByLabel(/2nd Owner 需求$/)).toHaveCount(allowSecond ? count : 0)
       await expect(page.locator('tbody .review-check')).toHaveCount(count)
@@ -409,6 +423,7 @@ test('all four layouts hide disabled tools and retain the imported owner policy'
       expect(changed.ok(), await changed.text()).toBeTruthy()
       await page.reload()
       await expect(page.locator('.work-heading strong')).toHaveText(['Tool One'])
+      await expect(toolButtons(page)).toHaveCount(0)
       await expect(page.getByLabel(/1st Owner$/)).toHaveCount(3)
       await expect(page.getByLabel(/2nd Owner 需求$/)).toHaveCount(allowSecond ? 3 : 0)
       await expect(page.locator('tbody .review-check')).toHaveCount(3)
